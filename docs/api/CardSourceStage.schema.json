@@ -1,0 +1,271 @@
+{
+  "$defs": {
+    "CardEquipment": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "tag": {
+          "title": "Tag",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "equipment",
+            "measurement",
+            "actuator",
+            "interface"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 2000,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "values": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EngineeringValue"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "tag",
+        "kind",
+        "purpose",
+        "evidence_ids"
+      ],
+      "title": "CardEquipment",
+      "type": "object"
+    },
+    "EngineeringValue": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        },
+        "evidence_status": {
+          "enum": [
+            "direct",
+            "derived",
+            "estimate",
+            "reference_only",
+            "source_gap",
+            "conflict"
+          ],
+          "title": "Evidence Status",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "approved": {
+          "default": false,
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "method": {
+          "default": "",
+          "title": "Method",
+          "type": "string"
+        },
+        "assumptions": {
+          "default": "",
+          "title": "Assumptions",
+          "type": "string"
+        },
+        "uncertainty": {
+          "default": "",
+          "title": "Uncertainty",
+          "type": "string"
+        },
+        "verification": {
+          "default": "",
+          "title": "Verification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "unit",
+        "evidence_status",
+        "evidence_ids"
+      ],
+      "title": "EngineeringValue",
+      "type": "object"
+    },
+    "EvidenceRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "record_id": {
+          "title": "Record Id",
+          "type": "string"
+        },
+        "source_file": {
+          "title": "Source File",
+          "type": "string"
+        },
+        "document_title": {
+          "title": "Document Title",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "string"
+        },
+        "locator_type": {
+          "title": "Locator Type",
+          "type": "string"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "excerpt": {
+          "maxLength": 2000,
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "approved_design",
+            "vendor",
+            "regulator",
+            "paper",
+            "user_input",
+            "other"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "evidence_status": {
+          "enum": [
+            "direct",
+            "derived",
+            "estimate",
+            "reference_only",
+            "source_gap",
+            "conflict"
+          ],
+          "title": "Evidence Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "record_id",
+        "source_file",
+        "document_title",
+        "revision",
+        "locator_type",
+        "locator",
+        "excerpt",
+        "source_type",
+        "evidence_status"
+      ],
+      "title": "EvidenceRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "system_boundary": {
+      "maxLength": 2000,
+      "title": "System Boundary",
+      "type": "string"
+    },
+    "evidence": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EvidenceRecord"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "equipment": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CardEquipment"
+      },
+      "title": "Equipment",
+      "type": "array"
+    },
+    "conflicts": {
+      "items": {
+        "maxLength": 2000,
+        "type": "string"
+      },
+      "title": "Conflicts",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "system_boundary",
+    "conflicts"
+  ],
+  "title": "CardSourceStage",
+  "type": "object"
+}

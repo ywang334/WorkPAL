@@ -1,0 +1,191 @@
+{
+  "$defs": {
+    "HardwareCabinetChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "controller_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Controller Id"
+        },
+        "power_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Power Id"
+        },
+        "network_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Network Id"
+        },
+        "domain": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Domain",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "HardwareCabinetChoice",
+      "type": "object"
+    },
+    "HardwareGroupChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "group_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Group Id",
+          "type": "string"
+        },
+        "cabinet_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Cabinet Id",
+          "type": "string"
+        },
+        "io_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Io Id"
+        },
+        "isolation_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Isolation Id"
+        },
+        "base_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Id"
+        },
+        "terminal_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Id"
+        }
+      },
+      "required": [
+        "group_id",
+        "cabinet_id"
+      ],
+      "title": "HardwareGroupChoice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "cabinets": {
+      "items": {
+        "$ref": "#/$defs/HardwareCabinetChoice"
+      },
+      "maxItems": 32,
+      "title": "Cabinets",
+      "type": "array"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/HardwareGroupChoice"
+      },
+      "maxItems": 128,
+      "title": "Groups",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "cabinets",
+    "groups"
+  ],
+  "title": "HardwareDecision",
+  "type": "object"
+}

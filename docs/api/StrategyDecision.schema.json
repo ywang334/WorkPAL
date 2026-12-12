@@ -1,0 +1,248 @@
+{
+  "$defs": {
+    "StrategyLoopChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 60,
+          "title": "Name",
+          "type": "string"
+        },
+        "architecture": {
+          "enum": [
+            "pid",
+            "cascade",
+            "feedforward_feedback",
+            "sequence",
+            "switching",
+            "monitoring",
+            "protection_interface"
+          ],
+          "title": "Architecture",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        },
+        "measurement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Measurement Ids",
+          "type": "array"
+        },
+        "actuator_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Actuator Ids",
+          "type": "array"
+        },
+        "capability_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Capability Ids",
+          "type": "array"
+        },
+        "rationale": {
+          "maxLength": 120,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "architecture",
+        "requirement_ids",
+        "scenario_ids",
+        "measurement_ids",
+        "actuator_ids",
+        "capability_ids",
+        "rationale"
+      ],
+      "title": "StrategyLoopChoice",
+      "type": "object"
+    },
+    "StrategyStateChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 60,
+          "title": "Name",
+          "type": "string"
+        },
+        "initial": {
+          "default": false,
+          "title": "Initial",
+          "type": "boolean"
+        },
+        "terminal": {
+          "default": false,
+          "title": "Terminal",
+          "type": "boolean"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Id"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scenario_ids"
+      ],
+      "title": "StrategyStateChoice",
+      "type": "object"
+    },
+    "StrategyTransitionChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target"
+      ],
+      "title": "StrategyTransitionChoice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Private compact inference result; the program materializes original logic.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 240,
+      "title": "Summary",
+      "type": "string"
+    },
+    "states": {
+      "items": {
+        "$ref": "#/$defs/StrategyStateChoice"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "States",
+      "type": "array"
+    },
+    "transitions": {
+      "items": {
+        "$ref": "#/$defs/StrategyTransitionChoice"
+      },
+      "maxItems": 16,
+      "title": "Transitions",
+      "type": "array"
+    },
+    "loops": {
+      "items": {
+        "$ref": "#/$defs/StrategyLoopChoice"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Loops",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "states",
+    "transitions",
+    "loops"
+  ],
+  "title": "StrategyDecision",
+  "type": "object"
+}

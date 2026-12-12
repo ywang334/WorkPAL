@@ -1,0 +1,232 @@
+{
+  "$defs": {
+    "ScenarioCoverage": {
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "covered",
+            "supplemented",
+            "unknown",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "reason": {
+          "maxLength": 2000,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic",
+        "status",
+        "refs",
+        "reason"
+      ],
+      "title": "ScenarioCoverage",
+      "type": "object"
+    },
+    "StrategyAddition": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "requirement",
+            "scenario"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "title": "Title",
+          "type": "string"
+        },
+        "statement": {
+          "maxLength": 2000,
+          "title": "Statement",
+          "type": "string"
+        },
+        "entry": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Entry",
+          "type": "string"
+        },
+        "action": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Action",
+          "type": "string"
+        },
+        "exit": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Exit",
+          "type": "string"
+        },
+        "recovery": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "confirmed": {
+          "default": false,
+          "title": "Confirmed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "statement",
+        "refs"
+      ],
+      "title": "StrategyAddition",
+      "type": "object"
+    },
+    "StrategyFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "refs",
+        "next_action"
+      ],
+      "title": "StrategyFinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "reviewed_ids": {
+      "items": {
+        "maxLength": 160,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 256,
+      "title": "Reviewed Ids",
+      "type": "array"
+    },
+    "coverage": {
+      "items": {
+        "$ref": "#/$defs/ScenarioCoverage"
+      },
+      "maxItems": 24,
+      "title": "Coverage",
+      "type": "array"
+    },
+    "additions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyAddition"
+      },
+      "maxItems": 16,
+      "title": "Additions",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyFinding"
+      },
+      "maxItems": 16,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "reviewed_ids",
+    "coverage"
+  ],
+  "title": "StrategyAnalysis",
+  "type": "object"
+}

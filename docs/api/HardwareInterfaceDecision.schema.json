@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "HardwareFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "next_action"
+      ],
+      "title": "HardwareFinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Compact coverage declaration; source IDs are expanded deterministically.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 400,
+      "title": "Summary",
+      "type": "string"
+    },
+    "scope_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Scope Id",
+      "type": "string"
+    },
+    "proposed_signals": {
+      "default": [],
+      "items": {
+        "maxLength": 2000,
+        "type": "string"
+      },
+      "maxItems": 16,
+      "title": "Proposed Signals",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/HardwareFinding"
+      },
+      "maxItems": 16,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "scope_id"
+  ],
+  "title": "HardwareInterfaceDecision",
+  "type": "object"
+}

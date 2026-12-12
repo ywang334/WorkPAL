@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "DetailFaultRule": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "line_break",
+            "card_failure",
+            "communication_loss",
+            "power_loss",
+            "controller_failure",
+            "redundancy_loss",
+            "actuator_failure"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "inputs",
+            "outputs",
+            "communication",
+            "all"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "detection": {
+          "maxLength": 2400,
+          "title": "Detection",
+          "type": "string"
+        },
+        "safe_action": {
+          "maxLength": 2400,
+          "title": "Safe Action",
+          "type": "string"
+        },
+        "switching": {
+          "maxLength": 2400,
+          "title": "Switching",
+          "type": "string"
+        },
+        "recovery": {
+          "maxLength": 2400,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "conditional",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "scope",
+        "detection",
+        "safe_action",
+        "switching",
+        "recovery",
+        "refs",
+        "status"
+      ],
+      "title": "DetailFaultRule",
+      "type": "object"
+    },
+    "DetailFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2400,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2400,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "refs",
+        "next_action"
+      ],
+      "title": "DetailFinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2400,
+      "title": "Summary",
+      "type": "string"
+    },
+    "scope_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Scope Id",
+      "type": "string"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/DetailFaultRule"
+      },
+      "maxItems": 12,
+      "minItems": 7,
+      "title": "Rules",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DetailFinding"
+      },
+      "maxItems": 16,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "scope_id",
+    "rules"
+  ],
+  "title": "DetailSafety",
+  "type": "object"
+}

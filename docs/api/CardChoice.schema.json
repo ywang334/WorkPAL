@@ -1,0 +1,64 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "version_id": {
+      "title": "Version Id",
+      "type": "string"
+    },
+    "number": {
+      "title": "Number",
+      "type": "integer"
+    },
+    "module_name": {
+      "title": "Module Name",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "delivery_state": {
+      "enum": [
+        "draft",
+        "candidate_baseline"
+      ],
+      "title": "Delivery State",
+      "type": "string"
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "pass_with_open_items",
+        "fail"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "artifact_name": {
+      "title": "Artifact Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "task_id",
+    "version_id",
+    "number",
+    "module_name",
+    "created_at",
+    "delivery_state",
+    "verdict",
+    "artifact_name"
+  ],
+  "title": "CardChoice",
+  "type": "object"
+}

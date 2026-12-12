@@ -1,0 +1,201 @@
+{
+  "$defs": {
+    "CardAdviceOption": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 2000,
+          "title": "Content",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "source_file": {
+          "default": "",
+          "title": "Source File",
+          "type": "string"
+        },
+        "locator": {
+          "default": "",
+          "title": "Locator",
+          "type": "string"
+        },
+        "excerpt": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Excerpt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "content",
+        "evidence_ids"
+      ],
+      "title": "CardAdviceOption",
+      "type": "object"
+    },
+    "CardFeedback": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "review_mode": {
+          "default": "strict",
+          "enum": [
+            "basic",
+            "strict"
+          ],
+          "title": "Review Mode",
+          "type": "string"
+        },
+        "version_id": {
+          "title": "Version Id",
+          "type": "string"
+        },
+        "entries": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CardFeedbackEntry"
+          },
+          "maxItems": 100,
+          "title": "Entries",
+          "type": "array"
+        },
+        "approved_source_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Approved Source Ids",
+          "type": "array"
+        },
+        "confirm_design_inputs": {
+          "default": false,
+          "title": "Confirm Design Inputs",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version",
+        "version_id"
+      ],
+      "title": "CardFeedback",
+      "type": "object"
+    },
+    "CardFeedbackEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_id": {
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "issue_id",
+        "text"
+      ],
+      "title": "CardFeedbackEntry",
+      "type": "object"
+    },
+    "CardIssueAdvice": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_id": {
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "title": "Title",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "source",
+            "system",
+            "input"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/CardAdviceOption"
+          },
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "issue_id",
+        "title",
+        "kind",
+        "options"
+      ],
+      "title": "CardIssueAdvice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "version_id": {
+      "title": "Version Id",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/CardIssueAdvice"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "draft": {
+      "$ref": "#/$defs/CardFeedback"
+    }
+  },
+  "required": [
+    "schema_version",
+    "version_id",
+    "items",
+    "draft"
+  ],
+  "title": "CardAdvice",
+  "type": "object"
+}

@@ -1,0 +1,132 @@
+{
+  "$defs": {
+    "SoftwareFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "path": {
+          "default": "",
+          "title": "Path",
+          "type": "string"
+        },
+        "line_start": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line Start",
+          "type": "integer"
+        },
+        "line_end": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line End",
+          "type": "integer"
+        },
+        "description": {
+          "maxLength": 1000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "suggestion": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "topic",
+        "description"
+      ],
+      "title": "SoftwareFinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "source_sha256": {
+      "title": "Source Sha256",
+      "type": "string"
+    },
+    "reviewed_paths": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Reviewed Paths",
+      "type": "array"
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "fail"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SoftwareFinding"
+      },
+      "maxItems": 90,
+      "title": "Findings",
+      "type": "array"
+    },
+    "topics": {
+      "additionalProperties": {
+        "enum": [
+          "reviewed",
+          "open"
+        ],
+        "type": "string"
+      },
+      "title": "Topics",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "source_sha256",
+    "reviewed_paths",
+    "verdict",
+    "topics"
+  ],
+  "title": "SoftwareReview",
+  "type": "object"
+}

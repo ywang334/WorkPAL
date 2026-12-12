@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "CardFeedbackEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_id": {
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "issue_id",
+        "text"
+      ],
+      "title": "CardFeedbackEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "review_mode": {
+      "default": "strict",
+      "enum": [
+        "basic",
+        "strict"
+      ],
+      "title": "Review Mode",
+      "type": "string"
+    },
+    "version_id": {
+      "title": "Version Id",
+      "type": "string"
+    },
+    "entries": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CardFeedbackEntry"
+      },
+      "maxItems": 100,
+      "title": "Entries",
+      "type": "array"
+    },
+    "approved_source_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 32,
+      "title": "Approved Source Ids",
+      "type": "array"
+    },
+    "confirm_design_inputs": {
+      "default": false,
+      "title": "Confirm Design Inputs",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "version_id"
+  ],
+  "title": "CardFeedback",
+  "type": "object"
+}

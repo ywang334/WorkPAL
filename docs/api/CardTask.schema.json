@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "CardSourceInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "design_source",
+            "baseline_card"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "string"
+        },
+        "approval": {
+          "enum": [
+            "unknown",
+            "reference_only",
+            "approved_design"
+          ],
+          "title": "Approval",
+          "type": "string"
+        },
+        "supersedes_source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supersedes Source Id"
+        },
+        "detached": {
+          "default": false,
+          "title": "Detached",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "readable",
+            "partial",
+            "unreadable",
+            "unsupported"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "record_count": {
+          "title": "Record Count",
+          "type": "integer"
+        },
+        "download_url": {
+          "title": "Download Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_id",
+        "name",
+        "role",
+        "size",
+        "sha256",
+        "revision",
+        "approval",
+        "status",
+        "warnings",
+        "record_count",
+        "download_url"
+      ],
+      "title": "CardSourceInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "module_name": {
+      "title": "Module Name",
+      "type": "string"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "design_baseline": {
+      "title": "Design Baseline",
+      "type": "string"
+    },
+    "system_boundary": {
+      "title": "System Boundary",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "current_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Version Id"
+    },
+    "current_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Run Id"
+    },
+    "sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CardSourceInfo"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "file_bytes_limit": {
+      "default": 20971520,
+      "title": "File Bytes Limit",
+      "type": "integer"
+    },
+    "file_count_limit": {
+      "default": 32,
+      "title": "File Count Limit",
+      "type": "integer"
+    },
+    "total_bytes_limit": {
+      "default": 52428800,
+      "title": "Total Bytes Limit",
+      "type": "integer"
+    },
+    "analysis_characters_limit": {
+      "default": 1000000,
+      "title": "Analysis Characters Limit",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "task_id",
+    "module_name",
+    "project",
+    "design_baseline",
+    "system_boundary"
+  ],
+  "title": "CardTask",
+  "type": "object"
+}

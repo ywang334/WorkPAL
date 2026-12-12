@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "SoftwareProjectFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "download_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Download Url"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "SoftwareProjectFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/SoftwareProjectFile"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "readme": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Readme"
+    },
+    "readme_truncated": {
+      "default": false,
+      "title": "Readme Truncated",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "items"
+  ],
+  "title": "SoftwareProjectFiles",
+  "type": "object"
+}

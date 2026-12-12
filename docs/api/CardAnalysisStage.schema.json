@@ -1,0 +1,548 @@
+{
+  "$defs": {
+    "CardEquipment": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "tag": {
+          "title": "Tag",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "equipment",
+            "measurement",
+            "actuator",
+            "interface"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 2000,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "values": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EngineeringValue"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "tag",
+        "kind",
+        "purpose",
+        "evidence_ids"
+      ],
+      "title": "CardEquipment",
+      "type": "object"
+    },
+    "CardIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "owner_role": {
+          "enum": [
+            "requirements-control",
+            "requirements-source",
+            "requirements-function",
+            "requirements-mode",
+            "requirements-performance",
+            "requirements-protection",
+            "requirements-measurement",
+            "requirements-auditor"
+          ],
+          "title": "Owner Role",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "required_material": {
+          "maxLength": 2000,
+          "title": "Required Material",
+          "type": "string"
+        },
+        "impact": {
+          "maxLength": 2000,
+          "title": "Impact",
+          "type": "string"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "resolved",
+            "unresolved",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "closure_evidence_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Closure Evidence Ids",
+          "type": "array"
+        },
+        "closure_reason": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Closure Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "category",
+        "description",
+        "owner_role",
+        "requirement_ids",
+        "evidence_ids",
+        "required_material",
+        "impact",
+        "next_action",
+        "status"
+      ],
+      "title": "CardIssue",
+      "type": "object"
+    },
+    "CardRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "title": "Title",
+          "type": "string"
+        },
+        "statement": {
+          "maxLength": 2000,
+          "title": "Statement",
+          "type": "string"
+        },
+        "controlled_object": {
+          "title": "Controlled Object",
+          "type": "string"
+        },
+        "variable": {
+          "title": "Variable",
+          "type": "string"
+        },
+        "control_kind": {
+          "default": "unspecified",
+          "enum": [
+            "closed_loop",
+            "switching",
+            "sequence",
+            "feedforward",
+            "monitoring",
+            "protection",
+            "unspecified"
+          ],
+          "title": "Control Kind",
+          "type": "string"
+        },
+        "scenario_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scenario Ids",
+          "type": "array"
+        },
+        "measurement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Measurement Ids",
+          "type": "array"
+        },
+        "actuator_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Actuator Ids",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "evidence_status": {
+          "enum": [
+            "direct",
+            "derived",
+            "estimate",
+            "reference_only",
+            "source_gap",
+            "conflict"
+          ],
+          "title": "Evidence Status",
+          "type": "string"
+        },
+        "issue_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issue Ids",
+          "type": "array"
+        },
+        "values": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EngineeringValue"
+          },
+          "title": "Values",
+          "type": "array"
+        },
+        "details": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RequirementDetail"
+          },
+          "title": "Details",
+          "type": "array"
+        },
+        "not_applicable_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Not Applicable Reason"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "statement",
+        "controlled_object",
+        "variable",
+        "scenario_ids",
+        "measurement_ids",
+        "actuator_ids",
+        "evidence_ids",
+        "evidence_status",
+        "issue_ids"
+      ],
+      "title": "CardRequirement",
+      "type": "object"
+    },
+    "CardScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "lifecycle": {
+          "title": "Lifecycle",
+          "type": "string"
+        },
+        "entry_conditions": {
+          "maxLength": 2000,
+          "title": "Entry Conditions",
+          "type": "string"
+        },
+        "objectives": {
+          "maxLength": 2000,
+          "title": "Objectives",
+          "type": "string"
+        },
+        "actuator_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Actuator Ids",
+          "type": "array"
+        },
+        "exit_conditions": {
+          "maxLength": 2000,
+          "title": "Exit Conditions",
+          "type": "string"
+        },
+        "response": {
+          "maxLength": 2000,
+          "title": "Response",
+          "type": "string"
+        },
+        "recovery": {
+          "maxLength": 2000,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "issue_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issue Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "lifecycle",
+        "entry_conditions",
+        "objectives",
+        "actuator_ids",
+        "exit_conditions",
+        "response",
+        "recovery",
+        "evidence_ids",
+        "issue_ids"
+      ],
+      "title": "CardScenario",
+      "type": "object"
+    },
+    "EngineeringValue": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        },
+        "evidence_status": {
+          "enum": [
+            "direct",
+            "derived",
+            "estimate",
+            "reference_only",
+            "source_gap",
+            "conflict"
+          ],
+          "title": "Evidence Status",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "approved": {
+          "default": false,
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "method": {
+          "default": "",
+          "title": "Method",
+          "type": "string"
+        },
+        "assumptions": {
+          "default": "",
+          "title": "Assumptions",
+          "type": "string"
+        },
+        "uncertainty": {
+          "default": "",
+          "title": "Uncertainty",
+          "type": "string"
+        },
+        "verification": {
+          "default": "",
+          "title": "Verification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "unit",
+        "evidence_status",
+        "evidence_ids"
+      ],
+      "title": "EngineeringValue",
+      "type": "object"
+    },
+    "RequirementDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "text"
+      ],
+      "title": "RequirementDetail",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "merge_mode": {
+      "default": "replace",
+      "enum": [
+        "replace",
+        "delta"
+      ],
+      "title": "Merge Mode",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "requirements": {
+      "items": {
+        "$ref": "#/$defs/CardRequirement"
+      },
+      "maxItems": 20,
+      "title": "Requirements",
+      "type": "array"
+    },
+    "scenarios": {
+      "items": {
+        "$ref": "#/$defs/CardScenario"
+      },
+      "maxItems": 30,
+      "title": "Scenarios",
+      "type": "array"
+    },
+    "equipment": {
+      "items": {
+        "$ref": "#/$defs/CardEquipment"
+      },
+      "maxItems": 50,
+      "title": "Equipment",
+      "type": "array"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/CardIssue"
+      },
+      "maxItems": 30,
+      "title": "Issues",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "requirements",
+    "scenarios",
+    "equipment",
+    "issues"
+  ],
+  "title": "CardAnalysisStage",
+  "type": "object"
+}

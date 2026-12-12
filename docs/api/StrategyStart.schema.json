@@ -1,0 +1,75 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Id"
+    },
+    "card_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Card Version Id"
+    },
+    "information": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Information",
+      "type": "string"
+    },
+    "review_mode": {
+      "default": "basic",
+      "enum": [
+        "basic",
+        "strict"
+      ],
+      "title": "Review Mode",
+      "type": "string"
+    },
+    "expected_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Version Id"
+    },
+    "workflow_version": {
+      "default": "strategy-document-v1",
+      "enum": [
+        "strategy-document-v1",
+        "legacy-v8"
+      ],
+      "title": "Workflow Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "StrategyStart",
+  "type": "object"
+}

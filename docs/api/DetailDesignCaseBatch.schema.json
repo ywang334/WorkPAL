@@ -1,0 +1,134 @@
+{
+  "$defs": {
+    "DetailDesignUseCase": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "entry": {
+          "maxLength": 2400,
+          "title": "Entry",
+          "type": "string"
+        },
+        "permits": {
+          "maxLength": 2400,
+          "title": "Permits",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "maxLength": 2400,
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 2,
+          "title": "Steps",
+          "type": "array"
+        },
+        "outputs": {
+          "maxLength": 2400,
+          "title": "Outputs",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Targets",
+          "type": "array"
+        },
+        "feedback": {
+          "maxLength": 2400,
+          "title": "Feedback",
+          "type": "string"
+        },
+        "exit": {
+          "maxLength": 2400,
+          "title": "Exit",
+          "type": "string"
+        },
+        "failure": {
+          "maxLength": 2400,
+          "title": "Failure",
+          "type": "string"
+        },
+        "recovery": {
+          "maxLength": 2400,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "transition": {
+          "maxLength": 2400,
+          "title": "Transition",
+          "type": "string"
+        },
+        "verification": {
+          "maxLength": 2400,
+          "title": "Verification",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "entry",
+        "permits",
+        "steps",
+        "outputs",
+        "targets",
+        "feedback",
+        "exit",
+        "failure",
+        "recovery",
+        "transition",
+        "verification",
+        "refs"
+      ],
+      "title": "DetailDesignUseCase",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2400,
+      "title": "Summary",
+      "type": "string"
+    },
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/DetailDesignUseCase"
+      },
+      "title": "Cases",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "cases"
+  ],
+  "title": "DetailDesignCaseBatch",
+  "type": "object"
+}

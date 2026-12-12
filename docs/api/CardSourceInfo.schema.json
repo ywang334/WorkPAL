@@ -1,0 +1,105 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_id": {
+      "title": "Source Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "design_source",
+        "baseline_card"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "size": {
+      "title": "Size",
+      "type": "integer"
+    },
+    "sha256": {
+      "title": "Sha256",
+      "type": "string"
+    },
+    "revision": {
+      "title": "Revision",
+      "type": "string"
+    },
+    "approval": {
+      "enum": [
+        "unknown",
+        "reference_only",
+        "approved_design"
+      ],
+      "title": "Approval",
+      "type": "string"
+    },
+    "supersedes_source_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supersedes Source Id"
+    },
+    "detached": {
+      "default": false,
+      "title": "Detached",
+      "type": "boolean"
+    },
+    "status": {
+      "enum": [
+        "readable",
+        "partial",
+        "unreadable",
+        "unsupported"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "record_count": {
+      "title": "Record Count",
+      "type": "integer"
+    },
+    "download_url": {
+      "title": "Download Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "source_id",
+    "name",
+    "role",
+    "size",
+    "sha256",
+    "revision",
+    "approval",
+    "status",
+    "warnings",
+    "record_count",
+    "download_url"
+  ],
+  "title": "CardSourceInfo",
+  "type": "object"
+}

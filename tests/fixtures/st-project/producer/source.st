@@ -1,0 +1,9 @@
+FUNCTION_BLOCK FB_Source
+VAR_INPUT
+    InputValue : REAL;
+END_VAR
+VAR_OUTPUT
+    Result : REAL;
+END_VAR
+Result := InputValue * 2.0;
+END_FUNCTION_BLOCK

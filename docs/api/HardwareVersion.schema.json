@@ -1,0 +1,1866 @@
+{
+  "$defs": {
+    "GroupBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "group_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Group Id",
+          "type": "string"
+        },
+        "spec_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Spec Id",
+          "type": "string"
+        },
+        "partition": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Partition",
+          "type": "string"
+        },
+        "enclosure": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Enclosure",
+          "type": "string"
+        },
+        "branch": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Branch",
+          "type": "string"
+        },
+        "note": {
+          "maxLength": 600,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group_id",
+        "spec_id",
+        "partition",
+        "note"
+      ],
+      "title": "GroupBinding",
+      "type": "object"
+    },
+    "HardwareAllocation": {
+      "additionalProperties": false,
+      "properties": {
+        "signal_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Signal Id",
+          "type": "string"
+        },
+        "tag": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Tag",
+          "type": "string"
+        },
+        "group_id": {
+          "default": "",
+          "title": "Group Id",
+          "type": "string"
+        },
+        "io_type": {
+          "default": "unknown",
+          "enum": [
+            "AI",
+            "AO",
+            "DI",
+            "DO",
+            "communication",
+            "software",
+            "unknown"
+          ],
+          "title": "Io Type",
+          "type": "string"
+        },
+        "cabinet_id": {
+          "default": "",
+          "title": "Cabinet Id",
+          "type": "string"
+        },
+        "module_id": {
+          "default": "",
+          "title": "Module Id",
+          "type": "string"
+        },
+        "channel": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channel"
+        },
+        "physical_address": {
+          "default": "",
+          "title": "Physical Address",
+          "type": "string"
+        },
+        "cabinet_terminal": {
+          "default": "",
+          "title": "Cabinet Terminal",
+          "type": "string"
+        },
+        "isolation_id": {
+          "default": "",
+          "title": "Isolation Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "enum": [
+            "allocated",
+            "nonwired",
+            "pending"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "signal_id",
+        "tag"
+      ],
+      "title": "HardwareAllocation",
+      "type": "object"
+    },
+    "HardwareArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "download_url": {
+          "title": "Download Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "sha256",
+        "size",
+        "download_url"
+      ],
+      "title": "HardwareArtifact",
+      "type": "object"
+    },
+    "HardwareAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/HardwareFinding"
+          },
+          "maxItems": 32,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "verdict"
+      ],
+      "title": "HardwareAudit",
+      "type": "object"
+    },
+    "HardwareCabinetChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "controller_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Controller Id"
+        },
+        "power_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Power Id"
+        },
+        "network_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Network Id"
+        },
+        "domain": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Domain",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "HardwareCabinetChoice",
+      "type": "object"
+    },
+    "HardwareCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Catalog Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "eligible",
+            "conditional",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 2000,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "catalog_id",
+        "status",
+        "reason"
+      ],
+      "title": "HardwareCandidate",
+      "type": "object"
+    },
+    "HardwareCapability": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/HardwareCandidate"
+          },
+          "maxItems": 128,
+          "title": "Candidates",
+          "type": "array"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/HardwareFinding"
+          },
+          "maxItems": 32,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "candidates"
+      ],
+      "title": "HardwareCapability",
+      "type": "object"
+    },
+    "HardwareCatalogItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "controller",
+            "io",
+            "isolation",
+            "power",
+            "network",
+            "base",
+            "terminal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "family": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "io_type": {
+          "default": "unknown",
+          "enum": [
+            "AI",
+            "AO",
+            "DI",
+            "DO",
+            "communication",
+            "software",
+            "unknown"
+          ],
+          "title": "Io Type",
+          "type": "string"
+        },
+        "signal": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Signal",
+          "type": "string"
+        },
+        "wiring": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Wiring",
+          "type": "string"
+        },
+        "supply": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Supply",
+          "type": "string"
+        },
+        "safety_class": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Safety Class",
+          "type": "string"
+        },
+        "isolation": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Isolation",
+          "type": "string"
+        },
+        "intrinsic_safety": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Intrinsic Safety",
+          "type": "string"
+        },
+        "accuracy": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Accuracy",
+          "type": "string"
+        },
+        "resolution_bits": {
+          "anyOf": [
+            {
+              "maximum": 64,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution Bits"
+        },
+        "period_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period Ms"
+        },
+        "channels": {
+          "anyOf": [
+            {
+              "maximum": 1024,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channels"
+        },
+        "max_modules": {
+          "anyOf": [
+            {
+              "maximum": 1024,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Modules"
+        },
+        "max_io": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Io"
+        },
+        "watts": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Watts"
+        },
+        "capacity_watts": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capacity Watts"
+        },
+        "width_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width Mm"
+        },
+        "compatible_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Compatible Ids",
+          "type": "array"
+        },
+        "required_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Required Ids",
+          "type": "array"
+        },
+        "basis": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "family",
+        "basis"
+      ],
+      "title": "HardwareCatalogItem",
+      "type": "object"
+    },
+    "HardwareCompiledDecision": {
+      "additionalProperties": false,
+      "description": "Program-generated projection; model response limits do not bound allocation.",
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "cabinets": {
+          "items": {
+            "$ref": "#/$defs/HardwareCabinetChoice"
+          },
+          "title": "Cabinets",
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/HardwareGroupChoice"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "cabinets",
+        "groups"
+      ],
+      "title": "HardwareCompiledDecision",
+      "type": "object"
+    },
+    "HardwareFact": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "section": {
+          "maxLength": 2000,
+          "title": "Section",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 32000,
+          "title": "Text",
+          "type": "string"
+        },
+        "locator": {
+          "maxLength": 2000,
+          "title": "Locator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "section",
+        "text",
+        "locator"
+      ],
+      "title": "HardwareFact",
+      "type": "object"
+    },
+    "HardwareFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "next_action"
+      ],
+      "title": "HardwareFinding",
+      "type": "object"
+    },
+    "HardwareGroupChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "group_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Group Id",
+          "type": "string"
+        },
+        "cabinet_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Cabinet Id",
+          "type": "string"
+        },
+        "io_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Io Id"
+        },
+        "isolation_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Isolation Id"
+        },
+        "base_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Id"
+        },
+        "terminal_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Id"
+        }
+      },
+      "required": [
+        "group_id",
+        "cabinet_id"
+      ],
+      "title": "HardwareGroupChoice",
+      "type": "object"
+    },
+    "HardwareInput": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "facts": {
+          "items": {
+            "$ref": "#/$defs/HardwareFact"
+          },
+          "title": "Facts",
+          "type": "array"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/HardwareSignal"
+          },
+          "title": "Signals",
+          "type": "array"
+        },
+        "lineage": {
+          "default": [],
+          "items": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "title": "Lineage",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "facts",
+        "signals"
+      ],
+      "title": "HardwareInput",
+      "type": "object"
+    },
+    "HardwareInterfaceReview": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "reviewed_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Reviewed Ids",
+          "type": "array"
+        },
+        "proposed_signals": {
+          "default": [],
+          "items": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Proposed Signals",
+          "type": "array"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/HardwareFinding"
+          },
+          "maxItems": 32,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "reviewed_ids"
+      ],
+      "title": "HardwareInterfaceReview",
+      "type": "object"
+    },
+    "HardwareModule": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cabinet_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Cabinet Id",
+          "type": "string"
+        },
+        "rack": {
+          "title": "Rack",
+          "type": "integer"
+        },
+        "slot": {
+          "title": "Slot",
+          "type": "integer"
+        },
+        "catalog_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Catalog Id",
+          "type": "string"
+        },
+        "group_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Group Id",
+          "type": "string"
+        },
+        "channels": {
+          "title": "Channels",
+          "type": "integer"
+        },
+        "used": {
+          "title": "Used",
+          "type": "integer"
+        },
+        "spare": {
+          "title": "Spare",
+          "type": "integer"
+        },
+        "watts": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Watts"
+        }
+      },
+      "required": [
+        "id",
+        "cabinet_id",
+        "rack",
+        "slot",
+        "catalog_id",
+        "group_id",
+        "channels",
+        "used",
+        "spare"
+      ],
+      "title": "HardwareModule",
+      "type": "object"
+    },
+    "HardwareOpenItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "topic": {
+          "maxLength": 600,
+          "title": "Topic",
+          "type": "string"
+        },
+        "action": {
+          "maxLength": 600,
+          "title": "Action",
+          "type": "string"
+        },
+        "owner": {
+          "maxLength": 600,
+          "title": "Owner",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "topic",
+        "action",
+        "owner",
+        "refs"
+      ],
+      "title": "HardwareOpenItem",
+      "type": "object"
+    },
+    "HardwareResult": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workbook": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HardwareWorkbook"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "project": {
+          "title": "Project",
+          "type": "string"
+        },
+        "input": {
+          "$ref": "#/$defs/HardwareInput"
+        },
+        "catalog": {
+          "items": {
+            "$ref": "#/$defs/HardwareCatalogItem"
+          },
+          "title": "Catalog",
+          "type": "array"
+        },
+        "interface_review": {
+          "$ref": "#/$defs/HardwareInterfaceReview"
+        },
+        "capability": {
+          "$ref": "#/$defs/HardwareCapability"
+        },
+        "decision": {
+          "$ref": "#/$defs/HardwareCompiledDecision"
+        },
+        "modules": {
+          "items": {
+            "$ref": "#/$defs/HardwareModule"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "allocations": {
+          "items": {
+            "$ref": "#/$defs/HardwareAllocation"
+          },
+          "title": "Allocations",
+          "type": "array"
+        },
+        "audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HardwareAudit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/HardwareFinding"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "delivery_state": {
+          "enum": [
+            "draft",
+            "ready_for_review"
+          ],
+          "title": "Delivery State",
+          "type": "string"
+        },
+        "validation_state": {
+          "const": "physical_design_only",
+          "default": "physical_design_only",
+          "title": "Validation State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project",
+        "input",
+        "catalog",
+        "interface_review",
+        "capability",
+        "decision",
+        "modules",
+        "allocations",
+        "checks",
+        "delivery_state"
+      ],
+      "title": "HardwareResult",
+      "type": "object"
+    },
+    "HardwareSignal": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "tag": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Tag",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "input",
+            "output",
+            "unknown"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "object": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Object",
+          "type": "string"
+        },
+        "definition": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Definition",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "interface": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhysicalInterface"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "tag",
+        "direction"
+      ],
+      "title": "HardwareSignal",
+      "type": "object"
+    },
+    "HardwareTopology": {
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "maxLength": 600,
+          "title": "Summary",
+          "type": "string"
+        },
+        "controller": {
+          "maxLength": 600,
+          "title": "Controller",
+          "type": "string"
+        },
+        "controller_basis": {
+          "maxLength": 600,
+          "title": "Controller Basis",
+          "type": "string"
+        },
+        "modules_per_branch": {
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Modules Per Branch",
+          "type": "integer"
+        },
+        "branches_per_cabinet": {
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Branches Per Cabinet",
+          "type": "integer"
+        },
+        "slots_per_base": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Slots Per Base",
+          "type": "integer"
+        },
+        "capacity_basis": {
+          "maxLength": 600,
+          "title": "Capacity Basis",
+          "type": "string"
+        },
+        "specs": {
+          "items": {
+            "$ref": "#/$defs/ModuleSpec"
+          },
+          "title": "Specs",
+          "type": "array"
+        },
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/GroupBinding"
+          },
+          "title": "Bindings",
+          "type": "array"
+        },
+        "power": {
+          "maxLength": 600,
+          "title": "Power",
+          "type": "string"
+        },
+        "network": {
+          "maxLength": 600,
+          "title": "Network",
+          "type": "string"
+        },
+        "redundancy": {
+          "maxLength": 600,
+          "title": "Redundancy",
+          "type": "string"
+        },
+        "freeze_items": {
+          "items": {
+            "$ref": "#/$defs/HardwareOpenItem"
+          },
+          "title": "Freeze Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "summary",
+        "controller",
+        "controller_basis",
+        "modules_per_branch",
+        "branches_per_cabinet",
+        "slots_per_base",
+        "capacity_basis",
+        "specs",
+        "bindings",
+        "power",
+        "network",
+        "redundancy",
+        "freeze_items"
+      ],
+      "title": "HardwareTopology",
+      "type": "object"
+    },
+    "HardwareWorkbook": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "const": "hardware-workbook-v2",
+          "default": "hardware-workbook-v2",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "system": {
+          "maxLength": 600,
+          "title": "System",
+          "type": "string"
+        },
+        "principles": {
+          "items": {
+            "maxLength": 600,
+            "type": "string"
+          },
+          "title": "Principles",
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/SignalGroup"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "topology": {
+          "$ref": "#/$defs/HardwareTopology"
+        },
+        "review": {
+          "$ref": "#/$defs/WorkbookReview"
+        },
+        "open_items": {
+          "items": {
+            "$ref": "#/$defs/HardwareOpenItem"
+          },
+          "title": "Open Items",
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "modules": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Checks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "system",
+        "principles",
+        "groups",
+        "topology",
+        "review",
+        "open_items",
+        "rows",
+        "modules",
+        "checks"
+      ],
+      "title": "HardwareWorkbook",
+      "type": "object"
+    },
+    "ModuleSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "AI",
+            "AO",
+            "DI",
+            "DO"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 600,
+          "title": "Model",
+          "type": "string"
+        },
+        "channels": {
+          "maximum": 128,
+          "minimum": 1,
+          "title": "Channels",
+          "type": "integer"
+        },
+        "electrical": {
+          "maxLength": 600,
+          "title": "Electrical",
+          "type": "string"
+        },
+        "basis": {
+          "maxLength": 600,
+          "title": "Basis",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "supplied",
+            "functional_proposal"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "model",
+        "channels",
+        "electrical",
+        "basis",
+        "status"
+      ],
+      "title": "ModuleSpec",
+      "type": "object"
+    },
+    "PhysicalInterface": {
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Tag",
+          "type": "string"
+        },
+        "io_type": {
+          "enum": [
+            "AI",
+            "AO",
+            "DI",
+            "DO",
+            "communication",
+            "software",
+            "unknown"
+          ],
+          "title": "Io Type",
+          "type": "string"
+        },
+        "signal": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Signal",
+          "type": "string"
+        },
+        "wiring": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Wiring",
+          "type": "string"
+        },
+        "supply": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Supply",
+          "type": "string"
+        },
+        "safety_class": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Safety Class",
+          "type": "string"
+        },
+        "isolation": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Isolation",
+          "type": "string"
+        },
+        "intrinsic_safety": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Intrinsic Safety",
+          "type": "string"
+        },
+        "domain": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Domain",
+          "type": "string"
+        },
+        "field_terminal": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Field Terminal",
+          "type": "string"
+        },
+        "accuracy": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Accuracy",
+          "type": "string"
+        },
+        "resolution_bits": {
+          "anyOf": [
+            {
+              "maximum": 64,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution Bits"
+        },
+        "period_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period Ms"
+        },
+        "fail_state": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Fail State",
+          "type": "string"
+        },
+        "basis": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "io_type",
+        "basis"
+      ],
+      "title": "PhysicalInterface",
+      "type": "object"
+    },
+    "SignalGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "system": {
+          "maxLength": 600,
+          "title": "System",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "AI",
+            "AO",
+            "DI",
+            "DO",
+            "communication",
+            "software",
+            "protection"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "input",
+            "output",
+            "internal"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "domain": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        },
+        "independence": {
+          "maxLength": 600,
+          "title": "Independence",
+          "type": "string"
+        },
+        "range": {
+          "maxLength": 600,
+          "title": "Range",
+          "type": "string"
+        },
+        "accuracy": {
+          "maxLength": 600,
+          "title": "Accuracy",
+          "type": "string"
+        },
+        "electrical": {
+          "maxLength": 600,
+          "title": "Electrical",
+          "type": "string"
+        },
+        "timing": {
+          "maxLength": 600,
+          "title": "Timing",
+          "type": "string"
+        },
+        "failure": {
+          "maxLength": 600,
+          "title": "Failure",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 600,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "source",
+            "expanded",
+            "proposed",
+            "conditional"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "alternative_io": {
+          "anyOf": [
+            {
+              "enum": [
+                "AI",
+                "AO",
+                "DI",
+                "DO"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alternative Io"
+        },
+        "station": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Station",
+          "type": "string"
+        },
+        "protocol": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Protocol",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/SignalPoint"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "system",
+        "kind",
+        "direction",
+        "domain",
+        "independence",
+        "range",
+        "accuracy",
+        "electrical",
+        "timing",
+        "failure",
+        "purpose",
+        "status",
+        "points"
+      ],
+      "title": "SignalGroup",
+      "type": "object"
+    },
+    "SignalPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Tag",
+          "type": "string"
+        },
+        "device": {
+          "maxLength": 600,
+          "title": "Device",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 600,
+          "title": "Name",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Refs",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "device",
+        "name",
+        "refs"
+      ],
+      "title": "SignalPoint",
+      "type": "object"
+    },
+    "WorkbookFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "major",
+            "minor"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "group_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Group Ids",
+          "type": "array"
+        },
+        "reason": {
+          "maxLength": 600,
+          "title": "Reason",
+          "type": "string"
+        },
+        "action": {
+          "maxLength": 600,
+          "title": "Action",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "group_ids",
+        "reason",
+        "action",
+        "refs"
+      ],
+      "title": "WorkbookFinding",
+      "type": "object"
+    },
+    "WorkbookReview": {
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "maxLength": 600,
+          "title": "Summary",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "revise"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/WorkbookFinding"
+          },
+          "maxItems": 24,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "summary",
+        "verdict",
+        "findings"
+      ],
+      "title": "WorkbookReview",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "version_id": {
+      "title": "Version Id",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "number": {
+      "title": "Number",
+      "type": "integer"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "result": {
+      "$ref": "#/$defs/HardwareResult"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/HardwareArtifact"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "version_id",
+    "task_id",
+    "run_id",
+    "number",
+    "result",
+    "artifacts"
+  ],
+  "title": "HardwareVersion",
+  "type": "object"
+}

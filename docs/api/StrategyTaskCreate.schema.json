@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "project": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Project",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project"
+  ],
+  "title": "StrategyTaskCreate",
+  "type": "object"
+}

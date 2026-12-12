@@ -1,0 +1,182 @@
+{
+  "$defs": {
+    "CardIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "owner_role": {
+          "enum": [
+            "requirements-control",
+            "requirements-source",
+            "requirements-function",
+            "requirements-mode",
+            "requirements-performance",
+            "requirements-protection",
+            "requirements-measurement",
+            "requirements-auditor"
+          ],
+          "title": "Owner Role",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "required_material": {
+          "maxLength": 2000,
+          "title": "Required Material",
+          "type": "string"
+        },
+        "impact": {
+          "maxLength": 2000,
+          "title": "Impact",
+          "type": "string"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "resolved",
+            "unresolved",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "closure_evidence_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Closure Evidence Ids",
+          "type": "array"
+        },
+        "closure_reason": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Closure Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "category",
+        "description",
+        "owner_role",
+        "requirement_ids",
+        "evidence_ids",
+        "required_material",
+        "impact",
+        "next_action",
+        "status"
+      ],
+      "title": "CardIssue",
+      "type": "object"
+    },
+    "RequirementDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "text"
+      ],
+      "title": "RequirementDetail",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "pass_with_open_items",
+        "fail"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/RequirementDetail"
+      },
+      "maxItems": 20,
+      "minItems": 5,
+      "title": "Checks",
+      "type": "array"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/CardIssue"
+      },
+      "maxItems": 40,
+      "title": "Issues",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "verdict",
+    "checks",
+    "issues"
+  ],
+  "title": "CardAuditStage",
+  "type": "object"
+}

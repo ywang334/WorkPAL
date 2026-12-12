@@ -1,0 +1,12 @@
+[Unit]
+Description=WorkPAL
+
+[Service]
+WorkingDirectory=%h/WorkPAL
+ExecStart=%h/WorkPAL/run serve
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

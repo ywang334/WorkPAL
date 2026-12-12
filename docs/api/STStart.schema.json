@@ -1,0 +1,118 @@
+{
+  "$defs": {
+    "STSourceFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "code": {
+          "maxLength": 400000,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "code"
+      ],
+      "title": "STSourceFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "retry_from": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retry From"
+    },
+    "title": {
+      "default": "ST \u4ee3\u7801\u4f18\u5316",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "filename": {
+      "default": "source.st",
+      "pattern": "^[^/\\\\\\x00-\\x1f]{1,100}\\.(?i:st|scl|txt)$",
+      "title": "Filename",
+      "type": "string"
+    },
+    "code": {
+      "default": "",
+      "maxLength": 400000,
+      "title": "Code",
+      "type": "string"
+    },
+    "files": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/STSourceFile"
+      },
+      "maxItems": 128,
+      "title": "Files",
+      "type": "array"
+    },
+    "dialect": {
+      "default": "generic",
+      "enum": [
+        "generic",
+        "codesys",
+        "siemens",
+        "twincat"
+      ],
+      "title": "Dialect",
+      "type": "string"
+    },
+    "instructions": {
+      "default": "",
+      "maxLength": 12000,
+      "title": "Instructions",
+      "type": "string"
+    },
+    "actions": {
+      "default": [
+        "comment",
+        "test",
+        "review",
+        "fix"
+      ],
+      "items": {
+        "enum": [
+          "comment",
+          "test",
+          "review",
+          "fix"
+        ],
+        "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Actions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "STStart",
+  "type": "object"
+}

@@ -1,0 +1,260 @@
+/* Business workspaces share the department workspace frame and design tokens. */
+.office-root .of-content.of-business-content {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.of-business {
+  --ink: var(--of-ink);
+  --muted: var(--wp-muted);
+  --line: var(--of-line);
+  --teal: var(--of-green);
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.of-business .embedded-workspace {
+  height: 100%;
+  background: var(--of-bg);
+}
+.of-business .app-sidebar {
+  background: #fff;
+  color: var(--of-ink);
+  border-color: var(--of-line);
+}
+.of-business .sidebar-brand {
+  height: 54px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--wp-hover);
+}
+.of-business .context-title {
+  font-size: 12px;
+  color: var(--wp-muted);
+  font-weight: 600;
+}
+.of-business .sidebar-close,
+.of-business .icon-button {
+  color: var(--wp-muted);
+}
+.of-business .sidebar-close:hover:not(:disabled),
+.of-business .icon-button:hover:not(:disabled) {
+  background: var(--wp-hover);
+  color: var(--of-green);
+}
+.of-business .workspace-header {
+  min-height: 54px;
+  padding: 7px 24px 7px 14px;
+  border-color: var(--of-line);
+  background: #fff;
+}
+.of-business .workspace-title p {
+  margin: 0;
+  color: var(--wp-quiet);
+  font-size: 11px;
+}
+.of-business .workspace-opencode img {
+  width: 84px;
+  opacity: 0.5;
+}
+.of-business .health {
+  font-size: 10px;
+  min-height: 26px;
+  padding: 4px 9px;
+  font-weight: 500;
+}
+.of-business .health.ready {
+  background: var(--wp-subtle);
+  border-color: var(--wp-divider);
+  color: var(--wp-secondary);
+}
+.of-business .workspace-foot {
+  background: var(--of-bg);
+  color: var(--wp-quiet);
+  border-top: 1px solid var(--wp-hover);
+  font-size: 9px;
+}
+.of-business .rail-resizer:hover,
+.of-business .rail-resizer:focus-visible {
+  background: var(--wp-line);
+}
+.of-business .chat-rail-head {
+  padding: 16px 18px 12px;
+}
+.of-business .chat-rail-head h2,
+.of-business .history h2 {
+  font-size: 12px;
+  color: var(--wp-muted);
+}
+.of-business .chat-rail-head button,
+.of-business .history > button {
+  background: #fff;
+  border-color: var(--wp-divider);
+  color: var(--wp-secondary);
+}
+.of-business .session-filter input {
+  border-color: var(--of-line);
+  background: var(--wp-canvas);
+  color: var(--of-ink);
+}
+.of-business .session-filter input::placeholder {
+  color: var(--wp-quiet);
+}
+.of-business .rail-list-label,
+.of-business .chat-list-empty,
+.of-business .history-hint,
+.of-business .history .empty,
+.of-business .run small,
+.of-business .chat-session-select small {
+  color: var(--wp-quiet);
+}
+.of-business .chat-session-row:hover,
+.of-business .chat-session-row:focus-within,
+.of-business .chat-session-row.selected,
+.of-business .run:hover:not(:disabled),
+.of-business .run.selected {
+  background: var(--wp-hover);
+  border-color: var(--wp-divider);
+  color: var(--wp-body);
+}
+.of-business .chat-session-select,
+.of-business .chat-session-select:hover:not(:disabled),
+.of-business .run {
+  color: var(--wp-secondary);
+}
+.of-business .chat-session-select:hover:not(:disabled) {
+  background: transparent;
+}
+.of-business .chat-session-more {
+  color: var(--wp-quiet);
+}
+.of-business .chat-session-more:hover:not(:disabled) {
+  background: var(--wp-hover);
+  color: var(--wp-body);
+}
+.of-business .run-status {
+  color: var(--wp-muted);
+}
+.of-business .run.selected .run-indicator {
+  background: var(--wp-quiet);
+  box-shadow: 0 0 0 3px var(--wp-divider);
+}
+.of-business .history {
+  padding: 18px 12px;
+}
+.of-business .chat-shell,
+.of-business .chat-compose,
+.of-business .console-main {
+  background: var(--of-bg);
+}
+.of-business .chat-welcome h2 {
+  color: var(--of-ink);
+  font-size: 28px;
+}
+.of-business .chat-symbol,
+.of-business .chat-avatar {
+  border-color: var(--wp-divider);
+  background: var(--wp-hover);
+  color: var(--wp-muted);
+}
+.of-business .chat-entry.user {
+  border-color: transparent;
+  background: var(--wp-hover);
+}
+.of-business .chat-compose form {
+  border-color: var(--wp-divider);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.of-business .chat-compose form:focus-within {
+  border-color: var(--wp-quiet);
+  box-shadow: 0 0 0 2px var(--wp-hover);
+}
+.of-business .chat-compose-foot button,
+.of-business .primary {
+  background: var(--of-green);
+  border-color: var(--of-green);
+  color: #fff;
+}
+.of-business .primary:hover:not(:disabled),
+.of-business .chat-compose-foot button:hover:not(:disabled) {
+  background: var(--wp-body);
+  border-color: var(--wp-body);
+  color: #fff;
+}
+.of-business .console-scroll,
+.of-business .page-scroll {
+  padding: 26px 30px;
+}
+.of-business .panel,
+.of-business .tuning-card {
+  border-color: var(--of-line);
+  border-radius: 12px;
+  color: var(--of-ink);
+  box-shadow: none;
+}
+.of-business .console-main > .toolbar,
+.of-business .tuning-toolbar {
+  background: #fff;
+  color: var(--of-ink);
+  border: 1px solid var(--of-line);
+}
+.of-business .console-main > .toolbar {
+  border-width: 0 0 1px;
+  padding: 20px 30px;
+}
+.of-business .tuning-toolbar strong {
+  font-size: 17px;
+}
+.of-business .tuning-toolbar p {
+  color: var(--wp-quiet);
+  font-size: 12px;
+}
+.of-business .empty-state {
+  background: #fff;
+}
+.of-business .tuning-comparison > div,
+.of-business .tuning-events > div {
+  background: var(--wp-subtle);
+}
+.of-business .tuning-note {
+  background: var(--wp-hover);
+  color: var(--wp-secondary);
+}
+@media (max-width: 900px) {
+  .of-business .app-sidebar {
+    box-shadow: 12px 0 36px #3232321f;
+  }
+  .of-business .sidebar-backdrop {
+    background: #32323259;
+  }
+}
+@media (max-width: 600px) {
+  .of-business .workspace-header {
+    min-height: 44px;
+    padding: 4px 12px 4px 8px;
+  }
+  .of-business .workspace-title p {
+    font-size: 10px;
+  }
+  .of-business .health {
+    width: 7px;
+    height: 7px;
+    min-height: 7px;
+    padding: 0;
+    font-size: 0;
+  }
+  .of-business .console-scroll,
+  .of-business .page-scroll {
+    padding: 16px 12px;
+  }
+  .of-business .console-main > .toolbar {
+    padding: 14px 16px;
+  }
+  .of-business .tuning-toolbar {
+    padding: 18px;
+  }
+  .of-business .chat-welcome h2 {
+    font-size: 24px;
+  }
+}

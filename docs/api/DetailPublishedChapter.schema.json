@@ -1,0 +1,240 @@
+{
+  "$defs": {
+    "DetailDesignBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 2400,
+          "title": "Text",
+          "type": "string"
+        },
+        "columns": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 7,
+          "title": "Columns",
+          "type": "array"
+        },
+        "rows": {
+          "default": [],
+          "items": {
+            "items": {
+              "maxLength": 2400,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxItems": 36,
+          "title": "Rows",
+          "type": "array"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "refs"
+      ],
+      "title": "DetailDesignBlock",
+      "type": "object"
+    },
+    "DetailFaultRule": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "line_break",
+            "card_failure",
+            "communication_loss",
+            "power_loss",
+            "controller_failure",
+            "redundancy_loss",
+            "actuator_failure"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "inputs",
+            "outputs",
+            "communication",
+            "all"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "detection": {
+          "maxLength": 2400,
+          "title": "Detection",
+          "type": "string"
+        },
+        "safe_action": {
+          "maxLength": 2400,
+          "title": "Safe Action",
+          "type": "string"
+        },
+        "switching": {
+          "maxLength": 2400,
+          "title": "Switching",
+          "type": "string"
+        },
+        "recovery": {
+          "maxLength": 2400,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "conditional",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "scope",
+        "detection",
+        "safe_action",
+        "switching",
+        "recovery",
+        "refs",
+        "status"
+      ],
+      "title": "DetailFaultRule",
+      "type": "object"
+    },
+    "DetailFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2400,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2400,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "refs",
+        "next_action"
+      ],
+      "title": "DetailFinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2400,
+      "title": "Summary",
+      "type": "string"
+    },
+    "blocks": {
+      "items": {
+        "$ref": "#/$defs/DetailDesignBlock"
+      },
+      "title": "Blocks",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/DetailFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "fault_rules": {
+      "items": {
+        "$ref": "#/$defs/DetailFaultRule"
+      },
+      "title": "Fault Rules",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "blocks",
+    "findings",
+    "fault_rules"
+  ],
+  "title": "DetailPublishedChapter",
+  "type": "object"
+}

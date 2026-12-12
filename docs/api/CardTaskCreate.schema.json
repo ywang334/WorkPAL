@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "module_name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Module Name",
+      "type": "string"
+    },
+    "project": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Project",
+      "type": "string"
+    },
+    "design_baseline": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Design Baseline",
+      "type": "string"
+    },
+    "system_boundary": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "System Boundary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "module_name"
+  ],
+  "title": "CardTaskCreate",
+  "type": "object"
+}

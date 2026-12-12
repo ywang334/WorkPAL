@@ -1,0 +1,48 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "revision": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Revision",
+      "type": "string"
+    },
+    "approval": {
+      "default": "unknown",
+      "enum": [
+        "unknown",
+        "reference_only",
+        "approved_design"
+      ],
+      "title": "Approval",
+      "type": "string"
+    },
+    "detached": {
+      "default": false,
+      "title": "Detached",
+      "type": "boolean"
+    },
+    "supersedes_source_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supersedes Source Id"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "CardSourcePatch",
+  "type": "object"
+}

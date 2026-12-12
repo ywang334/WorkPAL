@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0",
+  "summary": "AP1000主给水系统详细设计审查完成。确认状态机优先级及保护独立性合规。识别出通信故障模式与硬件动态响应的潜在边界冲突，及SFIV备电可靠性风险。已对关键故障用例进行说明补强，明确信号缺失处理与恢复时序。硬件预算余量充足，但闭环性能验证仍处计划阶段，需后续动态测试确认。",
+  "scope_id": "scope_4fda6525e310fd9a005debdf61c50e6d5416855aac9c1ae7d9912c4d45f193b5",
+  "arbitrations": [
+    {
+      "id": "ARB-PRIORITY-G01",
+      "case_ids": [
+        "UC:R4-PT-04",
+        "UC:SC-OP-24",
+        "UC:SC-OP-17",
+        "UC:SC-OP-25"
+      ],
+      "relation": "priority",
+      "winner_ids": [
+        "UC:R4-PT-04"
+      ],
+      "rule": "全局规则G01优先级最高。当独立事故隔离信号有效或双支路均隔离时，触发G01动作，覆盖其他操作类用例的控制意图，强制隔离。",
+      "refs": [
+        "ST:T19R2"
+      ]
+    },
+    {
+      "id": "ARB-PRIORITY-G03",
+      "case_ids": [
+        "UC:SC-OP-25",
+        "UC:R4-PT-03",
+        "UC:SC-OP-03"
+      ],
+      "relation": "priority",
+      "winner_ids": [
+        "UC:SC-OP-25"
+      ],
+      "rule": "主给水全部丧失(G03)触发时，优先级高于常规启动或运行控制。系统转向启动路径或外部接管，不得超容量补偿。",
+      "refs": [
+        "ST:T19R4"
+      ]
+    },
+    {
+      "id": "ARB-EXCLUSIVE-CTRL",
+      "case_ids": [
+        "UC:SC-OP-06",
+        "UC:SC-OP-26"
+      ],
+      "relation": "exclusive",
+      "winner_ids": [],
+      "rule": "主/启动路径控制权互斥。CF-05规定交接期间控制权唯一，份额转移。二者不可同时维持自动主控权，需依CF-05许可完成交接。",
+      "refs": [
+        "ST:T36R2",
+        "R1-CF-05"
+      ]
+    },
+    {
+      "id": "ARB-EXCLUSIVE-AUDIO",
+      "case_ids": [
+        "UC:SC-OP-07",
+        "UC:SC-OP-08"
+      ],
+      "relation": "exclusive",
+      "winner_ids": [],
+      "rule": "低功率/高功率模式互斥。依流量阈值(11%FS/9%FS)及持续时间(5s)切换，同一时刻仅激活一套算法逻辑。",
+      "refs": [
+        "ST:T36R3",
+        "R1-CF-04"
+      ]
+    }
+  ],
+  "patches": [
+    {
+      "case_ids": [
+        "UC:FAULT:RULE-CTRL-FAILURE-01"
+      ],
+      "supplement": "CPU双机热备接管时间10ms为设计假设。需确认通信同步机制是否覆盖所有DO/AO状态，防止接管瞬间输出跳变超出阀行程安全边界。",
+      "refs": [
+        "HWA-05",
+        "HWA-10"
+      ]
+    },
+    {
+      "case_ids": [
+        "UC:SC-OP-30"
+      ],
+      "supplement": "控制器故障后输出保持2s。此处“保持”指AO保持末值，DO保持状态。需明确若保持状态非安全态（如阀门全开），是否在2s内触发独立保护硬接线动作，而非仅依赖软件看门狗。",
+      "refs": [
+        "HWA-10",
+        "TEXT:61"
+      ]
+    }
+  ],
+  "logic_checks": [
+    {
+      "topic": "output_ownership",
+      "status": "reviewed",
+      "conclusion": "各TAG单一Owner原则在状态机转换中保持一致。主/启动路径交接时，控制权转移明确，无多源竞争。故障降级时，后备接管需具备唯一Owner，防止输出冲突。",
+      "refs": [
+        "HW:下一阶段约定!行4",
+        "ST:T36R2"
+      ]
+    },
+    {
+      "topic": "priority",
+      "status": "reviewed",
+      "conclusion": "全局规则G01-G05优先级明确。G01隔离最高，G02动力丧失次之，G03水量丧失第三。操作类用例在冲突时让位于保护类用例，符合安全功能设计意图。",
+      "refs": [
+        "ST:T19R2",
+        "ST:T19R3",
+        "ST:T19R4"
+      ]
+    },
+    {
+      "topic": "entry_boundaries",
+      "status": "reviewed",
+      "conclusion": "各OP进入条件明确，如OP-02冲洗水质、OP-06接管许可OP-29验收。边界条件（如水位、流量阈值）均有持续时间和有效质量码要求，防止误触发。",
+      "refs": [
+        "UC:SC-OP-02",
+        "UC:SC-OP-06",
+        "UC:SC-OP-29"
+      ]
+    },
+    {
+      "topic": "exit_recovery",
+      "status": "open",
+      "conclusion": "故障恢复通常需“稳定10s”及“人工授权”。部分恢复路径（如OP-17高水位复归）需操作员确认，逻辑合理。但需确认自动化恢复时，是否所有关联保护锁存已同步清除，避免假恢复。",
+      "refs": [
+        "UC:SC-OP-17",
+        "UC:SC-OP-29"
+      ]
+    },
+    {
+      "topic": "combined_events",
+      "status": "reviewed",
+      "conclusion": "多故障并发时，按全局规则优先级处理。例如，通信故障(G04)与阀门故障(G05)同时发生，G04限制控制权，G05隔离故障支路，二者逻辑兼容且互不矛盾。",
+      "refs": [
+        "ST:T19R5",
+        "ST:T19R6"
+      ]
+    },
+    {
+      "topic": "hardware_feasibility",
+      "status": "conditional",
+      "conclusion": "功率预算余量充足（>90W）。信号隔离与接地设计符合规范。但依赖厂家硬件容忍度（如阀门执行器故障检测时间、通信模块恢复时间）尚未实测，动态响应存在不确定性。",
+      "refs": [
+        "HWA-06",
+        "HWA-18",
+        "EA:POWER:2"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "FINDING-004",
+      "severity": "major",
+      "description": "通信中断检测阈值300ms与CPU双机热备切换10ms存在时间尺度差异。若通信中断由软件或热备切换引起，需确认是否触发“通信故障”报警及相应的安全动作逻辑，避免误报或漏报。",
+      "refs": [
+        "UC:FAULT:RULE-COMM-LOSS-01",
+        "HWA-13"
+      ],
+      "next_action": "验证热备切换瞬间，通信状态字的变化逻辑及保护系统对该变化的响应策略。"
+    },
+    {
+      "id": "FINDING-005",
+      "severity": "minor",
+      "description": "AI断线识别依赖电流值<3.8mA或>21.2mA。若现场存在较大噪声或长线压降，可能导致误判断线。需确认信号调理电路的抗干扰能力及阈值裕度。",
+      "refs": [
+        "UC:FAULT:RULE-LINE-BREAK-01",
+        "HWA-04"
+      ],
+      "next_action": "进行带载测试，评估在不同负载和噪声条件下的断线识别准确率。"
+    }
+  ]
+}

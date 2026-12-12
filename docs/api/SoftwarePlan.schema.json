@@ -1,0 +1,170 @@
+{
+  "$defs": {
+    "SoftwareFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "feature": {
+          "enum": [
+            "measurement_quality",
+            "ownership_gate",
+            "independent_protection",
+            "low_power_pi",
+            "cascade_pi",
+            "output_tracking"
+          ],
+          "title": "Feature",
+          "type": "string"
+        },
+        "case_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Case Ids",
+          "type": "array"
+        },
+        "refs": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Refs",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 240,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "refs",
+        "status",
+        "reason"
+      ],
+      "title": "SoftwareFeature",
+      "type": "object"
+    },
+    "SoftwareFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "path": {
+          "default": "",
+          "title": "Path",
+          "type": "string"
+        },
+        "line_start": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line Start",
+          "type": "integer"
+        },
+        "line_end": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line End",
+          "type": "integer"
+        },
+        "description": {
+          "maxLength": 1000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "suggestion": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "topic",
+        "description"
+      ],
+      "title": "SoftwareFinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 240,
+      "title": "Summary",
+      "type": "string"
+    },
+    "scope_id": {
+      "title": "Scope Id",
+      "type": "string"
+    },
+    "features": {
+      "items": {
+        "$ref": "#/$defs/SoftwareFeature"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Features",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SoftwareFinding"
+      },
+      "maxItems": 6,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "scope_id",
+    "features"
+  ],
+  "title": "SoftwarePlan",
+  "type": "object"
+}

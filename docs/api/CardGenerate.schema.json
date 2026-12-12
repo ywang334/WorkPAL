@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "CardBaseline": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "generated_card",
+            "uploaded_card"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version Id"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CardBaseline",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "review_mode": {
+      "default": "strict",
+      "enum": [
+        "basic",
+        "strict"
+      ],
+      "title": "Review Mode",
+      "type": "string"
+    },
+    "workflow_version": {
+      "anyOf": [
+        {
+          "enum": [
+            "parallel-v2",
+            "document-v3"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workflow Version"
+    },
+    "operation": {
+      "default": "generate",
+      "enum": [
+        "generate",
+        "audit"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "baseline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CardBaseline"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "current_information": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Current Information",
+      "type": "string"
+    },
+    "source_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 32,
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "issue_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Issue Ids",
+      "type": "array"
+    },
+    "expected_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Version Id"
+    },
+    "version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version Id"
+    },
+    "rebuild_from_sources": {
+      "default": false,
+      "title": "Rebuild From Sources",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "CardGenerate",
+  "type": "object"
+}

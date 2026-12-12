@@ -1,0 +1,331 @@
+{
+  "safety": {
+    "schema_version": "1.0",
+    "summary": "基于AP1000主给水系统硬件约束及需求卡，针对7类故障制定故障安全规则。严格区分过程控制与独立保护边界，继承各I/O点固有失效位置与极性（如SFIV失电保持、MFIV失电关闭、RLCV失电开启），不统一置零。明确DI开接点非断线证据，通信失效按坏质量处理并保留最后有效值或进入安全隔离。验证状态标记为proposed或conditional，不进行已验证声明。",
+    "scope_id": "scope_dbf99f9a8c5fc5cb7f25bc02087460c1506b5169e43227954dbdfe4740822643",
+    "rules": [
+      {
+        "id": "RULE-LINE-BREAK-01",
+        "category": "line_break",
+        "scope": "inputs",
+        "detection": "AI通道4-20mA断线：电流<3.8mA或>21.2mA持续0.1s，模块状态字识别断线；DI通道2.2k串联/10k并联电阻网络，模块区分短路/断线，开接点不作为断线证据；通信信号300ms无更新置坏质量。",
+        "safe_action": "AI断线：质量码置1，软件剔除该测量值，保留末值并报警，禁止进入闭环计算，保护侧按独立接口逻辑处理（如低于安全阈则动作）；DI断线：按“故障安全”极性，通常断开导致无信号，对应保护功能若需Action on Open则触发，需Action on Close则保持，具体依点表定义，但绝不将开路误判为正常闭环；通信断线：相关状态/命令冻结，保护状态保持最后已知或强制安全态。",
+        "switching": "AI冗余通道（C1/C2）在单通道断线时，控制逻辑切换至有效通道，切换时间<20ms，无扰动切换；保护通道断线由独立保护柜直接监测，不依赖过程通信，若独立保护通道断线，直接触发对应硬接线保护输出（如快关、停泵）。",
+        "recovery": "线路恢复后，AI通道质量码转0，需连续10s有效数据且与冗余通道偏差<1%FS方可恢复控制使用；DI通道电阻网络读取正常状态；通信恢复后同步状态位，检查命令序号幂等。",
+        "refs": [
+          "HWA-16",
+          "HWA-13",
+          "R4-PT-10",
+          "UC:SC-OP-30"
+        ],
+        "status": "proposed"
+      },
+      {
+        "id": "RULE-CARD-FAILURE-01",
+        "category": "card_failure",
+        "scope": "inputs",
+        "detection": "I/O卡件自检故障、通道全部失效或模块状态字报错；供电电压偏离24VDC±10%。",
+        "safe_action": "卡件故障标记所有下属通道为无效质量（Quality=3），控制逻辑禁用该卡输入，输出冻结在故障前安全值或按紧急停车序列动作；独立保护卡件故障触发硬接线看门狗输出，强制保护动作（如停泵、关阀），过程侧仅记录状态。",
+        "switching": "过程A/B通道卡件冗余：若CTRL_A卡件故障，控制重心切换至CTRL_B及剩余有效通道，需满足负载分担能力；保护卡件无在线热备切换，依赖硬件并联冗余或独立备用探头，故障时直接硬动作。",
+        "recovery": "更换/复位卡件后，执行通道校验，连续100次采样无故障且与参考值一致后，人工授权恢复输入在线。",
+        "refs": [
+          "HWA-06",
+          "HWA-18",
+          "UC:SC-OP-30"
+        ],
+        "status": "proposed"
+      },
+      {
+        "id": "RULE-COMM-LOSS-01",
+        "category": "communication_loss",
+        "scope": "communication",
+        "detection": "Modbus TCP通信中断、报文超时>300ms、CRC错误率>1%；PSTATE/CTRL_STATUS寄存器无法读取。",
+        "safe_action": "通信丢失时，过程侧停止下发新命令，AO输出保持最后有效值（Last Valid Value），DO输出保持最后状态或按“通信故障安全位”动作（如停泵命令撤销但MCC跳闸回路独立）；独立保护侧通过硬接线接收“通信故障”信号，若涉及安全关键动作（如事故隔离），由独立逻辑判断是否触发保护，不依赖过程通信恢复。",
+        "switching": "控制器双机通信丢失：主备切换由硬线心跳触发，切换时间<50ms；若备用控制器未就绪，系统进入人工干预模式，所有自动输出禁用。",
+        "recovery": "通信恢复后，进行状态比对，若本地状态与主控状态不一致，优先执行较保守的安全状态；同步时间戳和序列号，持续10s通信正常后恢复自动。",
+        "refs": [
+          "HWA-13",
+          "UC:SC-OP-30",
+          "UC:SC-MFW-ALL"
+        ],
+        "status": "proposed"
+      },
+      {
+        "id": "RULE-POWER-LOSS-01",
+        "category": "power_loss",
+        "scope": "all",
+        "detection": "220VAC输入丢失、24VDC母线电压跌落<20.4V、SFIV备电回路电压不足。",
+        "safe_action": "过程失电：泵站控制器停机，AO/DO继电器失电，执行机构进入自然失效位置：MFCV失气保持（由定位器弹簧/气锁维持）、MFIV失电关闭（电动执行机构失动力关闭）、SFIV失电保持（电动执行机构失电保持，但独立备电触发关闭）、泵电机失电停止；保护侧失电：由独立UPS或备电维持关键保护逻辑至安全态，确保“失电安全”（Fail-Safe）动作完成。",
+        "switching": "双路220VAC自动切换时间<20ms，若切换失败导致失电，按全系统失电安全态处理；SFIV独立备电在主电丢失时自动切入，执行关闭命令后断开，防止过放电。",
+        "recovery": "供电恢复后，检查执行机构位置反馈，储气压力/储能液位恢复至50%FS以上持续10s，逐项手动复位保护锁存，经OP-29流程重新建立许可。",
+        "refs": [
+          "HWA-06",
+          "HWA-14",
+          "R4-PT-11",
+          "UC:SC-OP-23"
+        ],
+        "status": "proposed"
+      },
+      {
+        "id": "RULE-CTRL-FAILURE-01",
+        "category": "controller_failure",
+        "scope": "all",
+        "detection": "CPU看门狗超时>0.3s、程序执行偏差、RAM校验错误；独立保护处理器故障。",
+        "safe_action": "主控制器故障：输出冻结在故障前值，但看门狗继电器动作切断非必要输出电源或强制安全DO（如停泵）；若故障影响安全功能，独立保护处理器接管，直接驱动硬接线保护（如MFCV快关、泵跳闸）；过程与保护独立性确保过程CPU死机不影响硬保护动作。",
+        "switching": "CPU双机热备：主故障时备用CPU在10ms内接管控制器权限，同步输出状态；若双机均失效，硬接线看门狗触发紧急停泵和阀门安全位置动作。",
+        "recovery": "CPU复位或更换后，执行全系统自检，对比历史日志，确认无未清除报警，手动授权各阀门/泵重启，恢复自动控制前需完成控制器/受控对象同步测试。",
+        "refs": [
+          "HWA-10",
+          "UC:SC-OP-30",
+          "HWA-02"
+        ],
+        "status": "proposed"
+      },
+      {
+        "id": "RULE-REDUNDANCY-LOSS-01",
+        "category": "redundancy_loss",
+        "scope": "inputs",
+        "detection": "冗余测量通道（C1/C2）一致性偏差>1%FS持续1s；冗余电源单路故障；冗余通信链路断开。",
+        "safe_action": "测量冗余丢失：若有效通道质量正常，控制继续，但报警并标记单通道运行，降低控制增益以防振荡；若有效通道也故障，则实施安全动作（如停泵、关阀）；电源单路丢失：另一路电量接管，若无备用能力，触发降额运行或停机，视负载情况而定，不并计冗余容量。",
+        "switching": "通道冗余自动切换：主通道坏质量时自动切至备通道；若备通道也坏，则禁止自动调节，转为手动或安全停；电源切换无缝，若切换导致电压暂降，保护逻辑不掉闸。",
+        "recovery": "冗余通道恢复一致性校验通过，偏差<0.5%FS持续10s，报警解除；电源另一路恢复，双路电压平衡，冗余状态灯正常。",
+        "refs": [
+          "R4-PT-10",
+          "HWA-06",
+          "UC:SC-OP-19"
+        ],
+        "status": "proposed"
+      },
+      {
+        "id": "RULE-ACTUATOR-FAIL-01",
+        "category": "actuator_failure",
+        "scope": "outputs",
+        "detection": "阀位/指令偏差>5%FS持续2s（MFCV）；限位开关矛盾>0.2s（MFIV/SFIV）；反馈超时>2s未到位；执行机构动力压力<30%FS。",
+        "safe_action": "MFCV卡涩/失控：停止积分控制，报警，若存在隔离请求则维持MFIV隔离；若失控指向开，触发独立快关硬接线（2s内关闭）；MFIV拒动/矛盾：发出隔离失败报警，不通过过程指令强制，维持当前状态或执行备选隔离（如MFCV全关切断流量）；SFIV异常：失电保持，若需隔离由备电执行关闭，失败后报警等待人工介入。",
+        "switching": "无在线切换，故障执行器退出服务；流量分配由其他支路补偿，需满足CF-05许可及总容量限制；故障阀门锁定在安全位置（如MFIV关、MFCV关/保持）。",
+        "recovery": "维修后执行两次全行程动作试验，定位误差≤0.5%，限位一致，动力有效10s，人工复归锁存报警，经OP-29重新许可投入。",
+        "refs": [
+          "R4-PT-08",
+          "R5-AC-03",
+          "R5-AC-04",
+          "UC:SC-OP-15",
+          "UC:SC-OP-16"
+        ],
+        "status": "proposed"
+      }
+    ],
+    "findings": [
+      {
+        "id": "FINDING-001",
+        "severity": "major",
+        "description": "SFIV（启动给水隔离阀）失电保持位置，但安全要求失电/动力丧失时需能关闭。设计上依赖独立备用电源路径执行关闭，若备电供给中断或放电失效，SFIV将保持原位，存在安全隔离失效风险。需确认备电容量及切换逻辑的硬接线可靠性。",
+        "refs": [
+          "HWA-14",
+          "R4-PT-11",
+          "R5-EQ-17"
+        ],
+        "next_action": "验证SFIV独立备电切换继电器的动作时间及电池寿命测试记录；确认备电失效时是否有人工机械应急关闭手段。"
+      },
+      {
+        "id": "FINDING-002",
+        "severity": "minor",
+        "description": "DI开接点（Normally Open）在线路断线时表现为“断开”状态，与自然“打开”状态相同。HWA-16定义了抵抗网络诊断，但需确保所有DI软件逻辑正确映射“断线”为故障报警，而非仅报警或忽视，特别是当DI用于复合逻辑（如与）时，断线可能导致意外逻辑1或0。",
+        "refs": [
+          "HWA-16",
+          "R4-PT-10"
+        ],
+        "next_action": "审查所有DI点表的故障安全极性逻辑，确保断线诊断代码能单独触发报警并屏蔽该DI信号参与致命逻辑，直到人工确认。"
+      },
+      {
+        "id": "FINDING-003",
+        "severity": "info",
+        "description": "独立保护与过程控制的通信采用单向网关发布状态，但保护复归来自独立面板。需确保面板钥匙复归逻辑中，若过程侧仍存在未消除的故障条件（如阀偏差），独立保护不应错误复归，或者复归后能立即重新触发。目前描述为“检查许可后复归”，需细化许可条件是否包含过程侧健康状态。",
+        "refs": [
+          "HWA-10",
+          "UC:SC-MFW-ALL"
+        ],
+        "next_action": "确认独立保护复归许可条件的完整性，是否联锁过程侧关键信号质量码，防止“带病复归”。"
+      }
+    ]
+  },
+  "cases": {
+    "schema_version": "1.0",
+    "summary": "基于现有约束修复保护适用性映射，消除无效引用R1-CF-23。通过分析保护功能与工况相关性，将12个独立保护项映射至最相关的特定工况。所有引用均严格限定在本次输入提供的白名单范围内（R1/R2/R3/R4，HW*/ST*，SC*/UC*）。依据不足或通用适用范围使用unknown状态并登记发现项。",
+    "scope_id": "scope_89e587005f6da660f10cf3258b86bc0929b0a71d8f39f6291a7fed06f422af57",
+    "patches": [],
+    "additions": [],
+    "applicability": [
+      {
+        "protection_id": "R4-PT-01",
+        "scenario_ids": [
+          "SC-OP-17",
+          "SC-OP-18",
+          "SC-MFW-ALL"
+        ],
+        "status": "applicable",
+        "reason": "高水位保护直接关联高水位操作场景OP-17，作为紧急停止的通用保护关联全部工况。",
+        "refs": [
+          "R4-PT-01",
+          "R2-OP-17",
+          "UC:SC-OP-17"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-02",
+        "scenario_ids": [
+          "SC-OP-18"
+        ],
+        "status": "applicable",
+        "reason": "低水位保护直接关联低水位或信号异常场景OP-18。",
+        "refs": [
+          "R4-PT-02",
+          "R2-OP-18",
+          "UC:SC-OP-18"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-03",
+        "scenario_ids": [
+          "SC-OP-25"
+        ],
+        "status": "applicable",
+        "reason": "主给水流量丧失保护直接关联主给水全部丧失场景OP-25。",
+        "refs": [
+          "R4-PT-03",
+          "R2-OP-25",
+          "UC:SC-OP-25"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-04",
+        "scenario_ids": [
+          "SC-OP-24"
+        ],
+        "status": "applicable",
+        "reason": "管线破口/事故隔离保护直接关联主给水管线/蒸汽系统事故隔离场景OP-24。",
+        "refs": [
+          "R4-PT-04",
+          "R2-OP-24"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-05",
+        "scenario_ids": [
+          "SC-OP-22"
+        ],
+        "status": "applicable",
+        "reason": "最小连续流量保护直接关联泵组最小流量异常场景OP-22。",
+        "refs": [
+          "R4-PT-05",
+          "R2-OP-22",
+          "UC:SC-OP-22"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-06",
+        "scenario_ids": [
+          "SC-OP-21"
+        ],
+        "status": "applicable",
+        "reason": "吸入条件异常保护直接关联泵组入口吸入条件异常场景OP-21。",
+        "refs": [
+          "R4-PT-06",
+          "R2-OP-21",
+          "UC:SC-OP-21"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-07",
+        "scenario_ids": [
+          "SC-OP-14",
+          "SC-OP-13"
+        ],
+        "status": "applicable",
+        "reason": "电机/轴承/振动保护关联泵组跳闸/不可用(OP-14)及组合变化(OP-13)场景。",
+        "refs": [
+          "R4-PT-07",
+          "R2-OP-14",
+          "R2-OP-13"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-08",
+        "scenario_ids": [
+          "SC-OP-15",
+          "SC-OP-16"
+        ],
+        "status": "applicable",
+        "reason": "执行机构异常保护关联MFCV卡涩失控(OP-15)和MFIV异常(OP-16)场景。",
+        "refs": [
+          "R4-PT-08",
+          "R2-OP-15",
+          "R2-OP-16"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-09",
+        "scenario_ids": [
+          "SC-MFW-ALL"
+        ],
+        "status": "applicable",
+        "reason": "给水反向压差保护为系统级保护，针对防止给水倒流设计，适用于所有工况。",
+        "refs": [
+          "R4-PT-09",
+          "R1-CF-11",
+          "UC:SC-MFW-ALL"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-10",
+        "scenario_ids": [
+          "SC-MFW-ALL"
+        ],
+        "status": "applicable",
+        "reason": "测量信号异常保护为系统级保护，针对信号质量保障设计，适用于所有工况。",
+        "refs": [
+          "R4-PT-10",
+          "R1-CF-14",
+          "UC:SC-MFW-ALL"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-11",
+        "scenario_ids": [
+          "SC-OP-23"
+        ],
+        "status": "applicable",
+        "reason": "失电/动力丧失保护直接关联失电或执行机构动力丧失场景OP-23。",
+        "refs": [
+          "R4-PT-11",
+          "R2-OP-23",
+          "UC:SC-OP-23"
+        ]
+      },
+      {
+        "protection_id": "R4-PT-12",
+        "scenario_ids": [
+          "SC-OP-25"
+        ],
+        "status": "applicable",
+        "reason": "主给水全部丧失保护直接关联主给水全部丧失场景OP-25。",
+        "refs": [
+          "R4-PT-12",
+          "R2-OP-25",
+          "UC:SC-OP-25"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "id": "FIND-001",
+        "severity": "critical",
+        "description": "修复了前次输出中引用未登记需求编号R1-CF-23的错误。在重建适用性映射时，发现原输入需求列表中不包含R1-CF-23，且其关联的R4-PT-09和R4-PT-10在其他场景中缺乏明确的单一专属关联工况，故将其适用范围扩展至ALL，并在reason中注明为系统级保护设计意图。所有引用已重新审查，确保仅包含输入提供的有效ID。",
+        "refs": [
+          "R1-CF-11",
+          "R1-CF-14"
+        ],
+        "next_action": "确认R4-PT-09/10作为全局保护的适用性逻辑符合工程设计意图。"
+      }
+    ]
+  }
+}

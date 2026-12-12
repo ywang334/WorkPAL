@@ -1,0 +1,328 @@
+{
+  "$defs": {
+    "StrategyEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "detail": {
+          "default": "",
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "StrategyEvent",
+      "type": "object"
+    },
+    "StrategyStart": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        },
+        "card_version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Card Version Id"
+        },
+        "information": {
+          "default": "",
+          "maxLength": 20000,
+          "title": "Information",
+          "type": "string"
+        },
+        "review_mode": {
+          "default": "basic",
+          "enum": [
+            "basic",
+            "strict"
+          ],
+          "title": "Review Mode",
+          "type": "string"
+        },
+        "expected_version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Version Id"
+        },
+        "workflow_version": {
+          "default": "strategy-document-v1",
+          "enum": [
+            "strategy-document-v1",
+            "legacy-v8"
+          ],
+          "title": "Workflow Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "title": "StrategyStart",
+      "type": "object"
+    },
+    "StrategyStep": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "strategy-analysis",
+            "strategy-capability",
+            "strategy-design",
+            "strategy-audit"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "failed",
+            "unknown",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
+        "activity": {
+          "default": "",
+          "title": "Activity",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "characters": {
+          "default": 0,
+          "title": "Characters",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "role",
+        "title",
+        "status"
+      ],
+      "title": "StrategyStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "interrupted",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "stage": {
+      "default": "prepare",
+      "enum": [
+        "prepare",
+        "parallel",
+        "recheck",
+        "design",
+        "audit",
+        "validate",
+        "export"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "elapsed_seconds": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Elapsed Seconds"
+    },
+    "steps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "events": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyEvent"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "cancel_requested": {
+      "default": false,
+      "title": "Cancel Requested",
+      "type": "boolean"
+    },
+    "version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version Id"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "recoverable": {
+      "default": false,
+      "title": "Recoverable",
+      "type": "boolean"
+    },
+    "request": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StrategyStart"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "task_id",
+    "status"
+  ],
+  "title": "StrategyRun",
+  "type": "object"
+}

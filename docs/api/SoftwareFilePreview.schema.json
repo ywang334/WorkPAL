@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "SoftwarePreviewSheet": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "rows",
+        "truncated"
+      ],
+      "title": "SoftwarePreviewSheet",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "text",
+        "markdown",
+        "workbook",
+        "binary"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "content": {
+      "default": "",
+      "title": "Content",
+      "type": "string"
+    },
+    "sheets": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SoftwarePreviewSheet"
+      },
+      "title": "Sheets",
+      "type": "array"
+    },
+    "truncated": {
+      "default": false,
+      "title": "Truncated",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind"
+  ],
+  "title": "SoftwareFilePreview",
+  "type": "object"
+}

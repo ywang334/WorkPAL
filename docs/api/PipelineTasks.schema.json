@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "PipelineTaskSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "enum": [
+            "requirements",
+            "strategy",
+            "hardware",
+            "detail",
+            "software"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        },
+        "current_run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Current Run Id"
+        },
+        "current_run_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Current Run Status"
+        },
+        "current_version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Current Version Id"
+        }
+      },
+      "required": [
+        "stage",
+        "task_id",
+        "name",
+        "updated_at",
+        "current_run_id",
+        "current_run_status",
+        "current_version_id"
+      ],
+      "title": "PipelineTaskSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/PipelineTaskSummary"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "items"
+  ],
+  "title": "PipelineTasks",
+  "type": "object"
+}

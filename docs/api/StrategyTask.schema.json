@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "StrategySource": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "download_url": {
+          "title": "Download Url",
+          "type": "string"
+        },
+        "requirement_count": {
+          "title": "Requirement Count",
+          "type": "integer"
+        },
+        "scenario_count": {
+          "title": "Scenario Count",
+          "type": "integer"
+        },
+        "equipment_count": {
+          "title": "Equipment Count",
+          "type": "integer"
+        },
+        "source_record_count": {
+          "default": 0,
+          "title": "Source Record Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_id",
+        "name",
+        "sha256",
+        "size",
+        "download_url",
+        "requirement_count",
+        "scenario_count",
+        "equipment_count"
+      ],
+      "title": "StrategySource",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "current_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Run Id"
+    },
+    "current_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Version Id"
+    },
+    "sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategySource"
+      },
+      "title": "Sources",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "task_id",
+    "project"
+  ],
+  "title": "StrategyTask",
+  "type": "object"
+}

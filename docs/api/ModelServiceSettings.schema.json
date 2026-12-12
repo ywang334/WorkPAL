@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "ModelServiceOption": {
+      "additionalProperties": false,
+      "properties": {
+        "adjustable_effort": {
+          "default": false,
+          "title": "Adjustable Effort",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "local",
+            "api"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "ready": {
+          "title": "Ready",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mode",
+        "model",
+        "ready"
+      ],
+      "title": "ModelServiceOption",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "selected": {
+      "title": "Selected",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/ModelServiceOption"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "selected",
+    "items"
+  ],
+  "title": "ModelServiceSettings",
+  "type": "object"
+}

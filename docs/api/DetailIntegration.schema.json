@@ -1,0 +1,333 @@
+{
+  "$defs": {
+    "DetailArbitration": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "case_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "minItems": 2,
+          "title": "Case Ids",
+          "type": "array"
+        },
+        "relation": {
+          "enum": [
+            "priority",
+            "exclusive",
+            "compatible",
+            "unresolved"
+          ],
+          "title": "Relation",
+          "type": "string"
+        },
+        "winner_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Winner Ids",
+          "type": "array"
+        },
+        "rule": {
+          "maxLength": 2400,
+          "title": "Rule",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "case_ids",
+        "relation",
+        "rule",
+        "refs"
+      ],
+      "title": "DetailArbitration",
+      "type": "object"
+    },
+    "DetailCasePatch": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "title": "Case Ids",
+          "type": "array"
+        },
+        "supplement": {
+          "maxLength": 2400,
+          "title": "Supplement",
+          "type": "string"
+        },
+        "feedback": {
+          "default": "",
+          "maxLength": 2400,
+          "title": "Feedback",
+          "type": "string"
+        },
+        "timeout": {
+          "default": "",
+          "maxLength": 2400,
+          "title": "Timeout",
+          "type": "string"
+        },
+        "guards": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DetailCondition"
+          },
+          "maxItems": 12,
+          "title": "Guards",
+          "type": "array"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "case_ids",
+        "supplement",
+        "refs"
+      ],
+      "title": "DetailCasePatch",
+      "type": "object"
+    },
+    "DetailCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Signal",
+          "type": "string"
+        },
+        "operator": {
+          "enum": [
+            "eq",
+            "ne",
+            "gt",
+            "ge",
+            "lt",
+            "le"
+          ],
+          "title": "Operator",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "signal",
+        "operator",
+        "value"
+      ],
+      "title": "DetailCondition",
+      "type": "object"
+    },
+    "DetailFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2400,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2400,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "refs",
+        "next_action"
+      ],
+      "title": "DetailFinding",
+      "type": "object"
+    },
+    "DetailLogicCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "enum": [
+            "output_ownership",
+            "priority",
+            "entry_boundaries",
+            "exit_recovery",
+            "combined_events",
+            "hardware_feasibility"
+          ],
+          "title": "Topic",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "reviewed",
+            "open",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "conclusion": {
+          "maxLength": 2400,
+          "title": "Conclusion",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "topic",
+        "status",
+        "conclusion",
+        "refs"
+      ],
+      "title": "DetailLogicCheck",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2400,
+      "title": "Summary",
+      "type": "string"
+    },
+    "scope_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Scope Id",
+      "type": "string"
+    },
+    "arbitrations": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DetailArbitration"
+      },
+      "maxItems": 24,
+      "title": "Arbitrations",
+      "type": "array"
+    },
+    "patches": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DetailCasePatch"
+      },
+      "maxItems": 12,
+      "title": "Patches",
+      "type": "array"
+    },
+    "logic_checks": {
+      "items": {
+        "$ref": "#/$defs/DetailLogicCheck"
+      },
+      "maxItems": 6,
+      "minItems": 6,
+      "title": "Logic Checks",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DetailFinding"
+      },
+      "maxItems": 24,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "scope_id",
+    "logic_checks"
+  ],
+  "title": "DetailIntegration",
+  "type": "object"
+}

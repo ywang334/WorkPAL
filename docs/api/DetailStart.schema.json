@@ -1,0 +1,52 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 8,
+      "minItems": 3,
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "information": {
+      "default": "",
+      "maxLength": 8000,
+      "title": "Information",
+      "type": "string"
+    },
+    "review_mode": {
+      "default": "basic",
+      "enum": [
+        "basic",
+        "strict"
+      ],
+      "title": "Review Mode",
+      "type": "string"
+    },
+    "expected_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Version Id"
+    }
+  },
+  "required": [
+    "schema_version",
+    "source_ids"
+  ],
+  "title": "DetailStart",
+  "type": "object"
+}

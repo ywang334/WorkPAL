@@ -1,0 +1,11 @@
+bubblewrap 0.13.1, Debian upstream archive, Linux amd64
+https://deb.debian.org/debian/pool/main/b/bubblewrap/
+libcap-dev 2.32-1ubuntu0.2, Ubuntu Focal, BSD-3-Clause
+https://archive.ubuntu.com/ubuntu/pool/main/libc/libcap2/
+Extract both archives. In bubblewrap source directory, using GCC 9 with the Ubuntu Focal sysroot and libcap-dev installed
+echo '#define PACKAGE_STRING "bubblewrap 0.13.1"' > config.h
+gcc -D_GNU_SOURCE -I. -fPIE -pie -D_FORTIFY_SOURCE=2 -O2 -fstack-protector-strong -Wl,-z,relro,-z,now -o bwrap *.c /usr/lib/x86_64-linux-gnu/libcap.a
+strip bwrap
+libseccomp2 2.5.1-1ubuntu1~20.04.2 from Ubuntu Focal
+https://archive.ubuntu.com/ubuntu/pool/main/libs/libseccomp/
+Use dpkg-source -x on the .dsc file, then dpkg-buildpackage -b in the extracted directory.

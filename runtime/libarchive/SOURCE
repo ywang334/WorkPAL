@@ -1,0 +1,5 @@
+libarchive 3.8.11 (upstream release tarball)
+https://www.libarchive.org/downloads/libarchive-3.8.11.tar.xz
+SHA-256 a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2
+Linux x86-64; GCC 9.4.0 on Ubuntu 20.04. Build target: make libarchive.la.
+configure --disable-static --enable-shared --disable-acl --disable-xattr --without-zlib --without-bz2lib --without-libb2 --without-lz4 --without-zstd --without-lzma --without-openssl --without-md --without-xml2 --without-expat --without-nettle --without-cng

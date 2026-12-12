@@ -1,0 +1,729 @@
+{
+  "$defs": {
+    "HardwareCatalogItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "controller",
+            "io",
+            "isolation",
+            "power",
+            "network",
+            "base",
+            "terminal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "family": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "io_type": {
+          "default": "unknown",
+          "enum": [
+            "AI",
+            "AO",
+            "DI",
+            "DO",
+            "communication",
+            "software",
+            "unknown"
+          ],
+          "title": "Io Type",
+          "type": "string"
+        },
+        "signal": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Signal",
+          "type": "string"
+        },
+        "wiring": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Wiring",
+          "type": "string"
+        },
+        "supply": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Supply",
+          "type": "string"
+        },
+        "safety_class": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Safety Class",
+          "type": "string"
+        },
+        "isolation": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Isolation",
+          "type": "string"
+        },
+        "intrinsic_safety": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Intrinsic Safety",
+          "type": "string"
+        },
+        "accuracy": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Accuracy",
+          "type": "string"
+        },
+        "resolution_bits": {
+          "anyOf": [
+            {
+              "maximum": 64,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution Bits"
+        },
+        "period_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period Ms"
+        },
+        "channels": {
+          "anyOf": [
+            {
+              "maximum": 1024,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channels"
+        },
+        "max_modules": {
+          "anyOf": [
+            {
+              "maximum": 1024,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Modules"
+        },
+        "max_io": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Io"
+        },
+        "watts": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Watts"
+        },
+        "capacity_watts": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capacity Watts"
+        },
+        "width_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width Mm"
+        },
+        "compatible_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Compatible Ids",
+          "type": "array"
+        },
+        "required_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Required Ids",
+          "type": "array"
+        },
+        "basis": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "family",
+        "basis"
+      ],
+      "title": "HardwareCatalogItem",
+      "type": "object"
+    },
+    "HardwareEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "detail": {
+          "default": "",
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "HardwareEvent",
+      "type": "object"
+    },
+    "HardwareStart": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workflow": {
+          "default": "hardware-workbook-v2",
+          "enum": [
+            "hardware-workbook-v2",
+            "hardware-v1"
+          ],
+          "title": "Workflow",
+          "type": "string"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        },
+        "strategy_version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strategy Version Id"
+        },
+        "supplement_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Supplement Ids",
+          "type": "array"
+        },
+        "interfaces": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PhysicalInterface"
+          },
+          "maxItems": 2000,
+          "title": "Interfaces",
+          "type": "array"
+        },
+        "catalog": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/HardwareCatalogItem"
+          },
+          "maxItems": 128,
+          "title": "Catalog",
+          "type": "array"
+        },
+        "information": {
+          "default": "",
+          "maxLength": 8000,
+          "title": "Information",
+          "type": "string"
+        },
+        "spare_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spare Percent"
+        },
+        "cabinet_width_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cabinet Width Mm"
+        },
+        "review_mode": {
+          "default": "basic",
+          "enum": [
+            "basic",
+            "strict"
+          ],
+          "title": "Review Mode",
+          "type": "string"
+        },
+        "expected_version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Version Id"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "title": "HardwareStart",
+      "type": "object"
+    },
+    "HardwareStep": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "hardware-interface",
+            "hardware-capability",
+            "hardware-design",
+            "hardware-audit"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "failed",
+            "unknown",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
+        "activity": {
+          "default": "",
+          "title": "Activity",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "characters": {
+          "default": 0,
+          "title": "Characters",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "role",
+        "title",
+        "status"
+      ],
+      "title": "HardwareStep",
+      "type": "object"
+    },
+    "PhysicalInterface": {
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Tag",
+          "type": "string"
+        },
+        "io_type": {
+          "enum": [
+            "AI",
+            "AO",
+            "DI",
+            "DO",
+            "communication",
+            "software",
+            "unknown"
+          ],
+          "title": "Io Type",
+          "type": "string"
+        },
+        "signal": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Signal",
+          "type": "string"
+        },
+        "wiring": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Wiring",
+          "type": "string"
+        },
+        "supply": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Supply",
+          "type": "string"
+        },
+        "safety_class": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Safety Class",
+          "type": "string"
+        },
+        "isolation": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Isolation",
+          "type": "string"
+        },
+        "intrinsic_safety": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Intrinsic Safety",
+          "type": "string"
+        },
+        "domain": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Domain",
+          "type": "string"
+        },
+        "field_terminal": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Field Terminal",
+          "type": "string"
+        },
+        "accuracy": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Accuracy",
+          "type": "string"
+        },
+        "resolution_bits": {
+          "anyOf": [
+            {
+              "maximum": 64,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution Bits"
+        },
+        "period_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period Ms"
+        },
+        "fail_state": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Fail State",
+          "type": "string"
+        },
+        "basis": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "io_type",
+        "basis"
+      ],
+      "title": "PhysicalInterface",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "interrupted",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "stage": {
+      "default": "prepare",
+      "enum": [
+        "prepare",
+        "parallel",
+        "design",
+        "allocate",
+        "validate",
+        "audit",
+        "export"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "steps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/HardwareStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "events": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/HardwareEvent"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "cancel_requested": {
+      "default": false,
+      "title": "Cancel Requested",
+      "type": "boolean"
+    },
+    "version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version Id"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "recoverable": {
+      "default": false,
+      "title": "Recoverable",
+      "type": "boolean"
+    },
+    "request": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HardwareStart"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "task_id",
+    "status"
+  ],
+  "title": "HardwareRun",
+  "type": "object"
+}

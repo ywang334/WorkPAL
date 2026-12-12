@@ -1,0 +1,69 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "expected_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Version Id"
+    },
+    "dialect": {
+      "default": "generic",
+      "enum": [
+        "generic",
+        "codesys",
+        "siemens",
+        "twincat"
+      ],
+      "title": "Dialect",
+      "type": "string"
+    },
+    "information": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Information",
+      "type": "string"
+    },
+    "auto_repair": {
+      "default": true,
+      "title": "Auto Repair",
+      "type": "boolean"
+    },
+    "generation_mode": {
+      "default": "core",
+      "enum": [
+        "project",
+        "full",
+        "core"
+      ],
+      "title": "Generation Mode",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "source_ids"
+  ],
+  "title": "SoftwareStart",
+  "type": "object"
+}

@@ -1,0 +1,309 @@
+{
+  "$defs": {
+    "DetailEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "detail": {
+          "default": "",
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "DetailEvent",
+      "type": "object"
+    },
+    "SoftwareStart": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "expected_version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Version Id"
+        },
+        "dialect": {
+          "default": "generic",
+          "enum": [
+            "generic",
+            "codesys",
+            "siemens",
+            "twincat"
+          ],
+          "title": "Dialect",
+          "type": "string"
+        },
+        "information": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Information",
+          "type": "string"
+        },
+        "auto_repair": {
+          "default": true,
+          "title": "Auto Repair",
+          "type": "boolean"
+        },
+        "generation_mode": {
+          "default": "core",
+          "enum": [
+            "project",
+            "full",
+            "core"
+          ],
+          "title": "Generation Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_ids"
+      ],
+      "title": "SoftwareStart",
+      "type": "object"
+    },
+    "SoftwareStep": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "software-sequence",
+            "software-control",
+            "software-review",
+            "software-repair"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "failed",
+            "unknown",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
+        "activity": {
+          "default": "",
+          "title": "Activity",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "characters": {
+          "default": 0,
+          "title": "Characters",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "role",
+        "title",
+        "status"
+      ],
+      "title": "SoftwareStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "interrupted",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "stage": {
+      "default": "prepare",
+      "enum": [
+        "prepare",
+        "parallel",
+        "merge",
+        "integration",
+        "validate",
+        "audit",
+        "export"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "steps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SoftwareStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "events": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DetailEvent"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "cancel_requested": {
+      "default": false,
+      "title": "Cancel Requested",
+      "type": "boolean"
+    },
+    "recoverable": {
+      "default": false,
+      "title": "Recoverable",
+      "type": "boolean"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version Id"
+    },
+    "request": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SoftwareStart"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "task_id",
+    "status"
+  ],
+  "title": "SoftwareRun",
+  "type": "object"
+}

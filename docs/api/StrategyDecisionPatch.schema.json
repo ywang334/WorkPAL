@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "StrategyLoopBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "loop_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Loop Id",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Requirement Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "loop_id",
+        "requirement_ids"
+      ],
+      "title": "StrategyLoopBinding",
+      "type": "object"
+    },
+    "StrategyRecovery": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "StrategyRecovery",
+      "type": "object"
+    },
+    "StrategyStateBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "state_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "State Id",
+          "type": "string"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "state_id",
+        "scenario_ids"
+      ],
+      "title": "StrategyStateBinding",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 240,
+      "title": "Summary",
+      "type": "string"
+    },
+    "loop_bindings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyLoopBinding"
+      },
+      "maxItems": 8,
+      "title": "Loop Bindings",
+      "type": "array"
+    },
+    "state_bindings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyStateBinding"
+      },
+      "maxItems": 8,
+      "title": "State Bindings",
+      "type": "array"
+    },
+    "recoveries": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyRecovery"
+      },
+      "maxItems": 4,
+      "title": "Recoveries",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary"
+  ],
+  "title": "StrategyDecisionPatch",
+  "type": "object"
+}

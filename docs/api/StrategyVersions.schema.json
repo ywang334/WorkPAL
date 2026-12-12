@@ -1,0 +1,1719 @@
+{
+  "$defs": {
+    "CapabilityCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "sensing",
+            "actuation",
+            "chain",
+            "protection"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "equipment_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Equipment Ids",
+          "type": "array"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "matched",
+            "mismatch",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "basis": {
+          "maxLength": 2000,
+          "title": "Basis",
+          "type": "string"
+        },
+        "limitation": {
+          "maxLength": 2000,
+          "title": "Limitation",
+          "type": "string"
+        },
+        "verification": {
+          "maxLength": 2000,
+          "title": "Verification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "requirement_ids",
+        "equipment_ids",
+        "scenario_ids",
+        "status",
+        "basis",
+        "limitation",
+        "verification"
+      ],
+      "title": "CapabilityCheck",
+      "type": "object"
+    },
+    "RequirementDocumentBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Heading",
+          "type": "string"
+        },
+        "level": {
+          "default": 2,
+          "enum": [
+            2,
+            3
+          ],
+          "title": "Level",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "prose",
+            "table"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 6000,
+          "title": "Text",
+          "type": "string"
+        },
+        "columns": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Columns",
+          "type": "array"
+        },
+        "rows": {
+          "default": [],
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxItems": 100,
+          "title": "Rows",
+          "type": "array"
+        },
+        "source_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "entity_kind": {
+          "default": "",
+          "enum": [
+            "",
+            "equipment",
+            "measurement",
+            "actuator",
+            "interface",
+            "scenario"
+          ],
+          "title": "Entity Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "source_ids"
+      ],
+      "title": "RequirementDocumentBlock",
+      "type": "object"
+    },
+    "ScenarioCoverage": {
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "covered",
+            "supplemented",
+            "unknown",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "reason": {
+          "maxLength": 2000,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic",
+        "status",
+        "refs",
+        "reason"
+      ],
+      "title": "ScenarioCoverage",
+      "type": "object"
+    },
+    "StrategyAddition": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "requirement",
+            "scenario"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "title": "Title",
+          "type": "string"
+        },
+        "statement": {
+          "maxLength": 2000,
+          "title": "Statement",
+          "type": "string"
+        },
+        "entry": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Entry",
+          "type": "string"
+        },
+        "action": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Action",
+          "type": "string"
+        },
+        "exit": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Exit",
+          "type": "string"
+        },
+        "recovery": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "confirmed": {
+          "default": false,
+          "title": "Confirmed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "statement",
+        "refs"
+      ],
+      "title": "StrategyAddition",
+      "type": "object"
+    },
+    "StrategyAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "reviewed_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Reviewed Ids",
+          "type": "array"
+        },
+        "coverage": {
+          "items": {
+            "$ref": "#/$defs/ScenarioCoverage"
+          },
+          "maxItems": 24,
+          "title": "Coverage",
+          "type": "array"
+        },
+        "additions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyAddition"
+          },
+          "maxItems": 16,
+          "title": "Additions",
+          "type": "array"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyFinding"
+          },
+          "maxItems": 16,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "reviewed_ids",
+        "coverage"
+      ],
+      "title": "StrategyAnalysis",
+      "type": "object"
+    },
+    "StrategyArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "download_url": {
+          "title": "Download Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "size",
+        "download_url"
+      ],
+      "title": "StrategyArtifact",
+      "type": "object"
+    },
+    "StrategyAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyFinding"
+          },
+          "maxItems": 24,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "verdict"
+      ],
+      "title": "StrategyAudit",
+      "type": "object"
+    },
+    "StrategyCapability": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "reviewed_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Reviewed Ids",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CapabilityCheck"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Checks",
+          "type": "array"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyFinding"
+          },
+          "maxItems": 16,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "reviewed_ids",
+        "checks"
+      ],
+      "title": "StrategyCapability",
+      "type": "object"
+    },
+    "StrategyChange": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "check_id": {
+          "title": "Check Id",
+          "type": "string"
+        },
+        "equipment_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Equipment Ids",
+          "type": "array"
+        },
+        "requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "requested_change": {
+          "title": "Requested Change",
+          "type": "string"
+        },
+        "verification": {
+          "title": "Verification",
+          "type": "string"
+        },
+        "proposer": {
+          "default": "\u4eea\u63a7\u7ec4",
+          "title": "Proposer",
+          "type": "string"
+        },
+        "recipient": {
+          "default": "\u5de5\u827a\u7ec4",
+          "title": "Recipient",
+          "type": "string"
+        },
+        "status": {
+          "const": "draft_pending_submission",
+          "default": "draft_pending_submission",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "check_id",
+        "equipment_ids",
+        "requirement_ids",
+        "reason",
+        "requested_change",
+        "verification"
+      ],
+      "title": "StrategyChange",
+      "type": "object"
+    },
+    "StrategyDesign": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/StrategyState"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "States",
+          "type": "array"
+        },
+        "transitions": {
+          "items": {
+            "$ref": "#/$defs/StrategyTransition"
+          },
+          "maxItems": 16,
+          "title": "Transitions",
+          "type": "array"
+        },
+        "loops": {
+          "items": {
+            "$ref": "#/$defs/StrategyLoop"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Loops",
+          "type": "array"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyFinding"
+          },
+          "maxItems": 16,
+          "title": "Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "states",
+        "transitions",
+        "loops"
+      ],
+      "title": "StrategyDesign",
+      "type": "object"
+    },
+    "StrategyDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "const": "strategy-document-v1",
+          "default": "strategy-document-v1",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "design_principles": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Design Principles",
+          "type": "array"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/StrategyDocumentSection"
+          },
+          "title": "Sections",
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/StrategySourceRecord"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "review_summary": {
+          "title": "Review Summary",
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/StrategyDocumentFinding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "coverage": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Coverage",
+          "type": "object"
+        },
+        "decision_register": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyRegisteredDecision"
+          },
+          "title": "Decision Register",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "scope",
+        "summary",
+        "design_principles",
+        "sections",
+        "sources",
+        "review_summary",
+        "findings",
+        "coverage"
+      ],
+      "title": "StrategyDocument",
+      "type": "object"
+    },
+    "StrategyDocumentDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "derived_design",
+            "candidate",
+            "input_conflict",
+            "input_required"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "proposal": {
+          "maxLength": 2500,
+          "minLength": 1,
+          "title": "Proposal",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 1500,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "impact": {
+          "maxLength": 1500,
+          "minLength": 1,
+          "title": "Impact",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "status",
+        "proposal",
+        "rationale",
+        "impact",
+        "source_ids"
+      ],
+      "title": "StrategyDocumentDecision",
+      "type": "object"
+    },
+    "StrategyDocumentDiagram": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 150,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "control_loop",
+            "state_machine",
+            "architecture"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "scope": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/StrategyDocumentNode"
+          },
+          "maxItems": 12,
+          "minItems": 2,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/StrategyDocumentEdge"
+          },
+          "maxItems": 24,
+          "minItems": 1,
+          "title": "Edges",
+          "type": "array"
+        },
+        "source_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "kind",
+        "scope",
+        "nodes",
+        "edges",
+        "source_ids"
+      ],
+      "title": "StrategyDocumentDiagram",
+      "type": "object"
+    },
+    "StrategyDocumentEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "StrategyDocumentEdge",
+      "type": "object"
+    },
+    "StrategyDocumentFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "chapter_key": {
+          "title": "Chapter Key",
+          "type": "string"
+        },
+        "block_index": {
+          "minimum": 0,
+          "title": "Block Index",
+          "type": "integer"
+        },
+        "category": {
+          "enum": [
+            "accuracy",
+            "missing_design",
+            "interface_conflict",
+            "organization"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 1800,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "suggestion": {
+          "maxLength": 1800,
+          "minLength": 1,
+          "title": "Suggestion",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "source_quote": {
+          "maxLength": 500,
+          "minLength": 5,
+          "title": "Source Quote",
+          "type": "string"
+        },
+        "draft_quote": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Draft Quote",
+          "type": "string"
+        },
+        "related_chapter_keys": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Related Chapter Keys",
+          "type": "array"
+        }
+      },
+      "required": [
+        "chapter_key",
+        "block_index",
+        "category",
+        "severity",
+        "reason",
+        "suggestion",
+        "source_ids",
+        "source_quote"
+      ],
+      "title": "StrategyDocumentFinding",
+      "type": "object"
+    },
+    "StrategyDocumentNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,35}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "StrategyDocumentNode",
+      "type": "object"
+    },
+    "StrategyDocumentResult": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "project": {
+          "title": "Project",
+          "type": "string"
+        },
+        "input": {
+          "$ref": "#/$defs/StrategyInput"
+        },
+        "document": {
+          "$ref": "#/$defs/StrategyDocument"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/StrategyFinding"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "changes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "delivery_state": {
+          "enum": [
+            "draft",
+            "ready_for_review"
+          ],
+          "title": "Delivery State",
+          "type": "string"
+        },
+        "validation_state": {
+          "const": "logical_design_only",
+          "default": "logical_design_only",
+          "title": "Validation State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project",
+        "input",
+        "document",
+        "checks",
+        "delivery_state"
+      ],
+      "title": "StrategyDocumentResult",
+      "type": "object"
+    },
+    "StrategyDocumentSection": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/RequirementDocumentBlock"
+          },
+          "title": "Blocks",
+          "type": "array"
+        },
+        "decisions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyDocumentDecision"
+          },
+          "title": "Decisions",
+          "type": "array"
+        },
+        "diagrams": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategyDocumentDiagram"
+          },
+          "title": "Diagrams",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "blocks"
+      ],
+      "title": "StrategyDocumentSection",
+      "type": "object"
+    },
+    "StrategyFact": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "title": "Title",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 16000,
+          "title": "Text",
+          "type": "string"
+        },
+        "fields": {
+          "additionalProperties": {
+            "maxLength": 16000,
+            "type": "string"
+          },
+          "default": {},
+          "title": "Fields",
+          "type": "object"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "locator"
+      ],
+      "title": "StrategyFact",
+      "type": "object"
+    },
+    "StrategyFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "refs",
+        "next_action"
+      ],
+      "title": "StrategyFinding",
+      "type": "object"
+    },
+    "StrategyInput": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "requirements": {
+          "items": {
+            "$ref": "#/$defs/StrategyFact"
+          },
+          "title": "Requirements",
+          "type": "array"
+        },
+        "scenarios": {
+          "items": {
+            "$ref": "#/$defs/StrategyFact"
+          },
+          "title": "Scenarios",
+          "type": "array"
+        },
+        "equipment": {
+          "items": {
+            "$ref": "#/$defs/StrategyFact"
+          },
+          "title": "Equipment",
+          "type": "array"
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "sources": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/StrategySourceRecord"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "requirements",
+        "scenarios",
+        "equipment"
+      ],
+      "title": "StrategyInput",
+      "type": "object"
+    },
+    "StrategyLoop": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 2000,
+          "title": "Name",
+          "type": "string"
+        },
+        "architecture": {
+          "enum": [
+            "pid",
+            "cascade",
+            "feedforward_feedback",
+            "sequence",
+            "switching",
+            "monitoring",
+            "protection_interface"
+          ],
+          "title": "Architecture",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        },
+        "measurement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Measurement Ids",
+          "type": "array"
+        },
+        "actuator_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Actuator Ids",
+          "type": "array"
+        },
+        "capability_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Capability Ids",
+          "type": "array"
+        },
+        "rationale": {
+          "maxLength": 240,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "logic": {
+          "maxLength": 240,
+          "title": "Logic",
+          "type": "string"
+        },
+        "constraints": {
+          "maxLength": 240,
+          "title": "Constraints",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 240,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "verification": {
+          "maxLength": 240,
+          "title": "Verification",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "conditional",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "architecture",
+        "requirement_ids",
+        "scenario_ids",
+        "measurement_ids",
+        "actuator_ids",
+        "capability_ids",
+        "rationale",
+        "logic",
+        "constraints",
+        "fallback",
+        "verification",
+        "status"
+      ],
+      "title": "StrategyLoop",
+      "type": "object"
+    },
+    "StrategyRegisteredDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "derived_design",
+            "candidate",
+            "input_conflict",
+            "input_required"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Members",
+          "type": "array"
+        },
+        "resolution": {
+          "title": "Resolution",
+          "type": "string"
+        },
+        "next_action": {
+          "title": "Next Action",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "members",
+        "resolution",
+        "next_action",
+        "source_ids"
+      ],
+      "title": "StrategyRegisteredDecision",
+      "type": "object"
+    },
+    "StrategyResult": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "project": {
+          "title": "Project",
+          "type": "string"
+        },
+        "input": {
+          "$ref": "#/$defs/StrategyInput"
+        },
+        "analysis": {
+          "$ref": "#/$defs/StrategyAnalysis"
+        },
+        "capability": {
+          "$ref": "#/$defs/StrategyCapability"
+        },
+        "design": {
+          "$ref": "#/$defs/StrategyDesign"
+        },
+        "audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StrategyAudit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/StrategyFinding"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/StrategyChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "delivery_state": {
+          "enum": [
+            "draft",
+            "ready_for_review"
+          ],
+          "title": "Delivery State",
+          "type": "string"
+        },
+        "validation_state": {
+          "const": "logical_design_only",
+          "default": "logical_design_only",
+          "title": "Validation State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project",
+        "input",
+        "analysis",
+        "capability",
+        "design",
+        "checks",
+        "changes",
+        "delivery_state"
+      ],
+      "title": "StrategyResult",
+      "type": "object"
+    },
+    "StrategySourceRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "context": {
+          "default": "engineering",
+          "enum": [
+            "engineering",
+            "metadata"
+          ],
+          "title": "Context",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "locator",
+        "text"
+      ],
+      "title": "StrategySourceRecord",
+      "type": "object"
+    },
+    "StrategyState": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 2000,
+          "title": "Name",
+          "type": "string"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Id"
+        },
+        "initial": {
+          "default": false,
+          "title": "Initial",
+          "type": "boolean"
+        },
+        "terminal": {
+          "default": false,
+          "title": "Terminal",
+          "type": "boolean"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        },
+        "entry": {
+          "maxLength": 240,
+          "title": "Entry",
+          "type": "string"
+        },
+        "exit": {
+          "maxLength": 240,
+          "title": "Exit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scenario_ids",
+        "entry",
+        "exit"
+      ],
+      "title": "StrategyState",
+      "type": "object"
+    },
+    "StrategyTransition": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "trigger": {
+          "maxLength": 240,
+          "title": "Trigger",
+          "type": "string"
+        },
+        "guard": {
+          "maxLength": 240,
+          "title": "Guard",
+          "type": "string"
+        },
+        "action": {
+          "maxLength": 240,
+          "title": "Action",
+          "type": "string"
+        },
+        "timeout": {
+          "maxLength": 240,
+          "title": "Timeout",
+          "type": "string"
+        },
+        "recovery": {
+          "maxLength": 240,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "priority": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target",
+        "trigger",
+        "guard",
+        "action",
+        "timeout",
+        "recovery",
+        "priority",
+        "refs"
+      ],
+      "title": "StrategyTransition",
+      "type": "object"
+    },
+    "StrategyVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "version_id": {
+          "title": "Version Id",
+          "type": "string"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StrategyResult"
+            },
+            {
+              "$ref": "#/$defs/StrategyDocumentResult"
+            }
+          ],
+          "title": "Result"
+        },
+        "artifact": {
+          "$ref": "#/$defs/StrategyArtifact"
+        }
+      },
+      "required": [
+        "schema_version",
+        "version_id",
+        "task_id",
+        "run_id",
+        "number",
+        "result",
+        "artifact"
+      ],
+      "title": "StrategyVersion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/StrategyVersion"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "items"
+  ],
+  "title": "StrategyVersions",
+  "type": "object"
+}

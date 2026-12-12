@@ -1,0 +1,37 @@
+import {expect,test} from '@playwright/test';
+import {mkdir} from 'node:fs/promises';
+import {downloadArtifact,loginForBrowser} from './office-helpers';
+
+test('通用策略方案：真实Word正文、章节设计、图表、追溯和手机布局',async({page,request})=>{
+  test.setTimeout(90000);
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  await page.goto('/#strategy');
+  await page.getByRole('textbox',{name:'项目名称',exact:true}).fill('浏览器通用策略设计');
+  await page.getByLabel('上传策略设计测控需求').setInputFiles('../../stages/stages-1/应急柴油发电机与应急母线_测控需求_生成版.docx');
+  await page.getByRole('button',{name:'开始控制策略设计 →'}).click();
+  await expect(page.locator('.cs-doc-progress')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.cs-doc-progress')).toBeVisible();
+  await expect(page.getByRole('link',{name:'下载控制策略方案（Word） ↓'})).toBeVisible({timeout:60000});
+  const chapters=page.getByRole('navigation',{name:'控制策略章节'});
+  await expect(chapters.getByRole('button')).toHaveCount(3);
+  await chapters.getByRole('button').nth(1).click();
+  await expect(page.locator('.cs-document-content')).toContainText('柴油');
+  await expect(page.locator('.cs-document-content')).not.toContainText('MFCV');
+  await page.locator('.cs-source-detail summary').first().click();
+  await expect(page.locator('.cs-source-detail').first()).toContainText('原文依据');
+  await page.getByRole('button',{name:'图表与状态机',exact:true}).click();
+  const diagram=page.getByRole('img',{name:'设备运行与故障恢复状态机'});
+  await expect(diagram).toBeVisible();
+  await expect.poll(()=>diagram.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button',{name:'设计推导与待确认',exact:true}).click();
+  await expect(page.getByText('查看内容核对说明')).toBeVisible();
+  const file=await downloadArtifact(page,'.cs-document a[download]');
+  expect(file.suggestedFilename()).toContain('控制策略方案');
+  await page.getByRole('button',{name:'方案正文',exact:true}).click();
+  await mkdir('../../var/verification/strategy/exemplar-20261112/ui',{recursive:true});
+  await page.screenshot({path:'../../var/verification/strategy/exemplar-20261112/ui/desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:'../../var/verification/strategy/exemplar-20261112/ui/mobile.png',fullPage:true});
+});

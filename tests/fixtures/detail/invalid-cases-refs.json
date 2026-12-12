@@ -1,0 +1,192 @@
+{
+  "schema_version": "1.0",
+  "summary": "AP1000主给水系统功能设计与适用性核查：UC:R4-PT-04因变量注册表缺失未建立守护条件；UC:SC-OP-01/06/08/12补充共享反馈、互锁及超时逻辑；全部保护与工况组合适用性判定完成。",
+  "scope_id": "scope_a4ccd49cd947c5fd12338fe08c73cdcbba4f58ddfa1355eca6284745019d6d47",
+  "patches": [
+    {
+      "case_ids": [
+        "UC:SC-OP-01"
+      ],
+      "supplement": "反馈确认：阀位零点误差不超过0.5%且方向正确；反馈互锁：完成单体值前隔离回路开关；超时：任一单体响应大于5 s报警并重新准备。",
+      "feedback": "",
+      "timeout": "",
+      "guards": [],
+      "refs": [
+        "R1-CF-08",
+        "R2-OP-01",
+        "HWA-04",
+        "HWA-18"
+      ]
+    },
+    {
+      "case_ids": [
+        "UC:SC-OP-06"
+      ],
+      "supplement": "共享互锁：接管过程禁止SFCV减至0以下；独立隔离条件维持；反馈确认：主流量3%FS有效值延遅500 ms完成拉发跟踪确认。",
+      "feedback": "",
+      "timeout": "",
+      "guards": [],
+      "refs": [
+        "R1-CF-05",
+        "R1-CF-10",
+        "R2-OP-06",
+        "HWA-10"
+      ]
+    },
+    {
+      "case_ids": [
+        "UC:R4-PT-04"
+      ],
+      "supplement": "本次未注入完整变量注册表，不得引用全球逻辑变量代号，外部事故隔离输入以本地双通道布尔特征位代表；独立网关单调锁存及解除条件保留在设计假设，待变量表注入后补全守卫语句。",
+      "feedback": "",
+      "timeout": "",
+      "guards": [],
+      "refs": [
+        "R1-CF-24",
+        "UC:R4-PT-04",
+        "HWA-10",
+        "HWA-15"
+      ]
+    }
+  ],
+  "additions": [],
+  "applicability": [
+    {
+      "protection_id": "R4-PT-01",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "applicable",
+      "reason": "SG高水位在所有工况下均需先抑制给水需求，独立超高位触发隔离，优先于其它调节与手动。",
+      "refs": [
+        "R1-CF-09",
+        "R1-CF-10",
+        "UC:R4-PT-01",
+        "HWA-10"
+      ]
+    },
+    {
+      "protection_id": "R4-PT-02",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "applicable",
+      "reason": "SG低水位用于抑制过量供水，防止二次侧液位土壤汽蚀或断流，所有工况持续监视双通道质量。",
+      "refs": [
+        "R1-CF-18",
+        "UC:R4-PT-02",
+        "HWA-10"
+      ]
+    },
+    {
+      "protection_id": "R4-PT-03",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "applicable",
+      "reason": "单支路主给水流量丧失检测中预防腔体过温，须保持需求并触发通道隔离与备用切換。",
+      "refs": [
+        "R1-CF-19",
+        "UC:R4-PT-03",
+        "HWA-10"
+      ]
+    },
+    {
+      "protection_id": "R4-PT-04",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "unknown",
+      "reason": "本次未注入完整变量注册表，无法确认外部布尔条件全球名及持续断言逻辑；区域化隔离条件保留待后续定义。",
+      "refs": [
+        "R1-CF-10",
+        "R1-CF-24",
+        "UC:R4-PT-04",
+        "HWA-10"
+      ]
+    },
+    {
+      "protection_id": "R4-PT-05",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "applicable",
+      "reason": "最小流量保护在所有运行阶段防止泵干转、汽蚀，启动前及运行中持续监控双向能量流量。",
+      "refs": [
+        "R1-CF-07",
+        "UC:R4-PT-05",
+        "HWA-10"
+      ]
+    },
+    {
+      "protection_id": "R4-PT-06",
+      "scenario_ids": [
+        "SC-OP-01",
+        "SC-OP-02",
+        "SC-OP-03",
+        "SC-OP-04",
+        "SC-OP-05",
+        "SC-OP-10",
+        "SC-OP-11",
+        "SC-OP-13",
+        "SC-OP-06",
+        "SC-OP-07",
+        "SC-OP-08"
+      ],
+      "status": "applicable",
+      "reason": "吸入条件限制仅适用于进行主给水输送或向前置泵输送的工况，停机备用与检修态不运行泵。",
+      "refs": [
+        "R1-CF-13",
+        "UC:R4-PT-06",
+        "HWA-10"
+      ]
+    },
+    {
+      "protection_id": "R7-PT-06",
+      "scenario_ids": [
+        "SC-OP-11",
+        "SC-OP-10"
+      ],
+      "status": "not_applicable",
+      "reason": "非独立保护编号，由PT-06吸入约束及泵本体MS-SMAC监控制盖。",
+      "refs": [
+        "UC:R4-PT-06"
+      ]
+    },
+    {
+      "protection_id": "R7-PT-11",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "applicable",
+      "reason": "全部失电或作用力分配中断状态必须在所有工况中存在，立即固持阀位与泵停。",
+      "refs": [
+        "R1-CF-16",
+        "UC:R4-PT-11",
+        "HWA-14"
+      ]
+    },
+    {
+      "protection_id": "R7-PT-14",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "not_applicable",
+      "reason": "主给水汇入能量软件不单独立R7保护，由CF-16控制器降级及HWA-10独立保护柜。",
+      "refs": [
+        "R1-CF-16",
+        "HWA-10"
+      ]
+    },
+    {
+      "protection_id": "R7-PT-17",
+      "scenario_ids": [
+        "ALL"
+      ],
+      "status": "not_applicable",
+      "reason": "无R7-PT-17需求定义，此处无保护ID输出。",
+      "refs": []
+    }
+  ],
+  "findings": []
+}

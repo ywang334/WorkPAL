@@ -1,0 +1,722 @@
+{
+  "$defs": {
+    "CardActiveStep": {
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "started_at": {
+          "title": "Started At",
+          "type": "string"
+        },
+        "input_records": {
+          "default": 0,
+          "title": "Input Records",
+          "type": "integer"
+        },
+        "attempt": {
+          "default": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "activity": {
+          "default": "\u6b63\u5728\u51c6\u5907\u4efb\u52a1",
+          "title": "Activity",
+          "type": "string"
+        },
+        "detail": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Detail",
+          "type": "string"
+        },
+        "output_characters": {
+          "default": 0,
+          "title": "Output Characters",
+          "type": "integer"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated At"
+        }
+      },
+      "required": [
+        "stage",
+        "role",
+        "title",
+        "started_at"
+      ],
+      "title": "CardActiveStep",
+      "type": "object"
+    },
+    "CardAuditStage": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "pass_with_open_items",
+            "fail"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/RequirementDetail"
+          },
+          "maxItems": 20,
+          "minItems": 5,
+          "title": "Checks",
+          "type": "array"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/CardIssue"
+          },
+          "maxItems": 40,
+          "title": "Issues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "verdict",
+        "checks",
+        "issues"
+      ],
+      "title": "CardAuditStage",
+      "type": "object"
+    },
+    "CardBaseline": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "generated_card",
+            "uploaded_card"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version Id"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CardBaseline",
+      "type": "object"
+    },
+    "CardGenerate": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "review_mode": {
+          "default": "strict",
+          "enum": [
+            "basic",
+            "strict"
+          ],
+          "title": "Review Mode",
+          "type": "string"
+        },
+        "workflow_version": {
+          "anyOf": [
+            {
+              "enum": [
+                "parallel-v2",
+                "document-v3"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workflow Version"
+        },
+        "operation": {
+          "default": "generate",
+          "enum": [
+            "generate",
+            "audit"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardBaseline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "current_information": {
+          "default": "",
+          "maxLength": 20000,
+          "title": "Current Information",
+          "type": "string"
+        },
+        "source_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "issue_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Issue Ids",
+          "type": "array"
+        },
+        "expected_version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Version Id"
+        },
+        "version_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version Id"
+        },
+        "rebuild_from_sources": {
+          "default": false,
+          "title": "Rebuild From Sources",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "title": "CardGenerate",
+      "type": "object"
+    },
+    "CardIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "owner_role": {
+          "enum": [
+            "requirements-control",
+            "requirements-source",
+            "requirements-function",
+            "requirements-mode",
+            "requirements-performance",
+            "requirements-protection",
+            "requirements-measurement",
+            "requirements-auditor"
+          ],
+          "title": "Owner Role",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "required_material": {
+          "maxLength": 2000,
+          "title": "Required Material",
+          "type": "string"
+        },
+        "impact": {
+          "maxLength": 2000,
+          "title": "Impact",
+          "type": "string"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "resolved",
+            "unresolved",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "closure_evidence_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Closure Evidence Ids",
+          "type": "array"
+        },
+        "closure_reason": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Closure Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "category",
+        "description",
+        "owner_role",
+        "requirement_ids",
+        "evidence_ids",
+        "required_material",
+        "impact",
+        "next_action",
+        "status"
+      ],
+      "title": "CardIssue",
+      "type": "object"
+    },
+    "CardRunEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "kind": {
+          "enum": [
+            "started",
+            "progress",
+            "completed",
+            "retry",
+            "warning",
+            "failed",
+            "recovered",
+            "published"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "attempt": {
+          "default": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "input_records": {
+          "default": 0,
+          "title": "Input Records",
+          "type": "integer"
+        },
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Seconds"
+        }
+      },
+      "required": [
+        "event_id",
+        "at",
+        "stage",
+        "kind",
+        "title"
+      ],
+      "title": "CardRunEvent",
+      "type": "object"
+    },
+    "RequirementDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "text"
+      ],
+      "title": "RequirementDetail",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "active_stages": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CardActiveStep"
+      },
+      "title": "Active Stages",
+      "type": "array"
+    },
+    "stage_totals": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "default": {},
+      "title": "Stage Totals",
+      "type": "object"
+    },
+    "audit_pieces": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CardAuditStage"
+      },
+      "title": "Audit Pieces",
+      "type": "array"
+    },
+    "scope_note": {
+      "default": "",
+      "title": "Scope Note",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "interrupted",
+        "result_unknown",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/CardGenerate"
+    },
+    "generation_mode": {
+      "enum": [
+        "fresh",
+        "improve"
+      ],
+      "title": "Generation Mode",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    },
+    "stage": {
+      "default": "queued",
+      "title": "Stage",
+      "type": "string"
+    },
+    "round": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Round"
+    },
+    "completed_stages": {
+      "default": 0,
+      "title": "Completed Stages",
+      "type": "integer"
+    },
+    "total_stages": {
+      "default": 23,
+      "title": "Total Stages",
+      "type": "integer"
+    },
+    "cancel_requested": {
+      "default": false,
+      "title": "Cancel Requested",
+      "type": "boolean"
+    },
+    "recoverable": {
+      "default": true,
+      "title": "Recoverable",
+      "type": "boolean"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version Id"
+    },
+    "audit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CardAuditStage"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "harness_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Harness Version"
+    },
+    "model_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Name"
+    },
+    "events": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CardRunEvent"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "draft_counts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "default": {},
+      "title": "Draft Counts",
+      "type": "object"
+    },
+    "incomplete_stages": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Incomplete Stages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "task_id",
+    "status",
+    "request",
+    "generation_mode",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "CardRun",
+  "type": "object"
+}

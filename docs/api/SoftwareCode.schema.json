@@ -1,0 +1,162 @@
+{
+  "$defs": {
+    "SoftwareFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "path": {
+          "default": "",
+          "title": "Path",
+          "type": "string"
+        },
+        "line_start": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line Start",
+          "type": "integer"
+        },
+        "line_end": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line End",
+          "type": "integer"
+        },
+        "description": {
+          "maxLength": 1000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "suggestion": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "topic",
+        "description"
+      ],
+      "title": "SoftwareFinding",
+      "type": "object"
+    },
+    "SoftwareModule": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "FB_Sequence",
+            "FB_Control",
+            "FB_Arbitrate"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "declarations": {
+          "default": "",
+          "items": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "maxItems": 120,
+          "title": "Declarations",
+          "type": "array"
+        },
+        "implementation": {
+          "items": {
+            "maxLength": 800,
+            "type": "string"
+          },
+          "maxItems": 450,
+          "minItems": 1,
+          "title": "Implementation",
+          "type": "array"
+        },
+        "refs": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "implementation",
+        "refs"
+      ],
+      "title": "SoftwareModule",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "scope_id": {
+      "title": "Scope Id",
+      "type": "string"
+    },
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/SoftwareModule"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Modules",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SoftwareFinding"
+      },
+      "maxItems": 20,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "scope_id",
+    "modules"
+  ],
+  "title": "SoftwareCode",
+  "type": "object"
+}

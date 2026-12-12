@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "CardProfessionalJob": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "enum": [
+            "R1",
+            "R2",
+            "R3",
+            "R4",
+            "R5"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "instruction": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Instruction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "instruction"
+      ],
+      "title": "CardProfessionalJob",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "jobs": {
+      "items": {
+        "$ref": "#/$defs/CardProfessionalJob"
+      },
+      "maxItems": 5,
+      "minItems": 5,
+      "title": "Jobs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "jobs"
+  ],
+  "title": "CardWorkPlan",
+  "type": "object"
+}

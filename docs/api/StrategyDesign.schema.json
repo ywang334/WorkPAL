@@ -1,0 +1,389 @@
+{
+  "$defs": {
+    "StrategyFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        },
+        "next_action": {
+          "maxLength": 2000,
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description",
+        "refs",
+        "next_action"
+      ],
+      "title": "StrategyFinding",
+      "type": "object"
+    },
+    "StrategyLoop": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 2000,
+          "title": "Name",
+          "type": "string"
+        },
+        "architecture": {
+          "enum": [
+            "pid",
+            "cascade",
+            "feedforward_feedback",
+            "sequence",
+            "switching",
+            "monitoring",
+            "protection_interface"
+          ],
+          "title": "Architecture",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        },
+        "measurement_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Measurement Ids",
+          "type": "array"
+        },
+        "actuator_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Actuator Ids",
+          "type": "array"
+        },
+        "capability_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Capability Ids",
+          "type": "array"
+        },
+        "rationale": {
+          "maxLength": 240,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "logic": {
+          "maxLength": 240,
+          "title": "Logic",
+          "type": "string"
+        },
+        "constraints": {
+          "maxLength": 240,
+          "title": "Constraints",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 240,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "verification": {
+          "maxLength": 240,
+          "title": "Verification",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "conditional",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "architecture",
+        "requirement_ids",
+        "scenario_ids",
+        "measurement_ids",
+        "actuator_ids",
+        "capability_ids",
+        "rationale",
+        "logic",
+        "constraints",
+        "fallback",
+        "verification",
+        "status"
+      ],
+      "title": "StrategyLoop",
+      "type": "object"
+    },
+    "StrategyState": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 2000,
+          "title": "Name",
+          "type": "string"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Id"
+        },
+        "initial": {
+          "default": false,
+          "title": "Initial",
+          "type": "boolean"
+        },
+        "terminal": {
+          "default": false,
+          "title": "Terminal",
+          "type": "boolean"
+        },
+        "scenario_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Scenario Ids",
+          "type": "array"
+        },
+        "entry": {
+          "maxLength": 240,
+          "title": "Entry",
+          "type": "string"
+        },
+        "exit": {
+          "maxLength": 240,
+          "title": "Exit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scenario_ids",
+        "entry",
+        "exit"
+      ],
+      "title": "StrategyState",
+      "type": "object"
+    },
+    "StrategyTransition": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "trigger": {
+          "maxLength": 240,
+          "title": "Trigger",
+          "type": "string"
+        },
+        "guard": {
+          "maxLength": 240,
+          "title": "Guard",
+          "type": "string"
+        },
+        "action": {
+          "maxLength": 240,
+          "title": "Action",
+          "type": "string"
+        },
+        "timeout": {
+          "maxLength": 240,
+          "title": "Timeout",
+          "type": "string"
+        },
+        "recovery": {
+          "maxLength": 240,
+          "title": "Recovery",
+          "type": "string"
+        },
+        "priority": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "refs": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target",
+        "trigger",
+        "guard",
+        "action",
+        "timeout",
+        "recovery",
+        "priority",
+        "refs"
+      ],
+      "title": "StrategyTransition",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "title": "Summary",
+      "type": "string"
+    },
+    "states": {
+      "items": {
+        "$ref": "#/$defs/StrategyState"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "States",
+      "type": "array"
+    },
+    "transitions": {
+      "items": {
+        "$ref": "#/$defs/StrategyTransition"
+      },
+      "maxItems": 16,
+      "title": "Transitions",
+      "type": "array"
+    },
+    "loops": {
+      "items": {
+        "$ref": "#/$defs/StrategyLoop"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Loops",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/StrategyFinding"
+      },
+      "maxItems": 16,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "summary",
+    "states",
+    "transitions",
+    "loops"
+  ],
+  "title": "StrategyDesign",
+  "type": "object"
+}

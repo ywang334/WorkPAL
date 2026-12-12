@@ -1,0 +1,342 @@
+{
+  "$defs": {
+    "DetailArtifact": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "download_url": {
+          "title": "Download Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "sha256",
+        "size",
+        "download_url"
+      ],
+      "title": "DetailArtifact",
+      "type": "object"
+    },
+    "SoftwareFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "major",
+            "minor",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "path": {
+          "default": "",
+          "title": "Path",
+          "type": "string"
+        },
+        "line_start": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line Start",
+          "type": "integer"
+        },
+        "line_end": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Line End",
+          "type": "integer"
+        },
+        "description": {
+          "maxLength": 1000,
+          "title": "Description",
+          "type": "string"
+        },
+        "refs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "suggestion": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "topic",
+        "description"
+      ],
+      "title": "SoftwareFinding",
+      "type": "object"
+    },
+    "SoftwareResult": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "project": {
+          "title": "Project",
+          "type": "string"
+        },
+        "contract": {
+          "additionalProperties": true,
+          "title": "Contract",
+          "type": "object"
+        },
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "object"
+        },
+        "source_sha256": {
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "review": {
+          "$ref": "#/$defs/SoftwareReview"
+        },
+        "checks": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/SoftwareFinding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "trace": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Trace",
+          "type": "array"
+        },
+        "delivery_state": {
+          "enum": [
+            "draft",
+            "ready_for_review"
+          ],
+          "title": "Delivery State",
+          "type": "string"
+        },
+        "validation_state": {
+          "const": "source_review_only",
+          "default": "source_review_only",
+          "title": "Validation State",
+          "type": "string"
+        },
+        "human_review": {
+          "const": "pending",
+          "default": "pending",
+          "title": "Human Review",
+          "type": "string"
+        },
+        "compiler": {
+          "const": "not_run",
+          "default": "not_run",
+          "title": "Compiler",
+          "type": "string"
+        },
+        "plant_validation": {
+          "const": "planned",
+          "default": "planned",
+          "title": "Plant Validation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "project",
+        "contract",
+        "files",
+        "source_sha256",
+        "review",
+        "checks",
+        "findings",
+        "trace",
+        "delivery_state"
+      ],
+      "title": "SoftwareResult",
+      "type": "object"
+    },
+    "SoftwareReview": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "source_sha256": {
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "reviewed_paths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reviewed Paths",
+          "type": "array"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SoftwareFinding"
+          },
+          "maxItems": 90,
+          "title": "Findings",
+          "type": "array"
+        },
+        "topics": {
+          "additionalProperties": {
+            "enum": [
+              "reviewed",
+              "open"
+            ],
+            "type": "string"
+          },
+          "title": "Topics",
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "summary",
+        "source_sha256",
+        "reviewed_paths",
+        "verdict",
+        "topics"
+      ],
+      "title": "SoftwareReview",
+      "type": "object"
+    },
+    "SoftwareVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "version_id": {
+          "title": "Version Id",
+          "type": "string"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/SoftwareResult"
+        },
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/DetailArtifact"
+          },
+          "title": "Artifacts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "version_id",
+        "task_id",
+        "run_id",
+        "number",
+        "result",
+        "artifacts"
+      ],
+      "title": "SoftwareVersion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/SoftwareVersion"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "items"
+  ],
+  "title": "SoftwareVersions",
+  "type": "object"
+}
