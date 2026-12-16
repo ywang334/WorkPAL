@@ -16,9 +16,8 @@ from sqlalchemy import func, or_, select, true
 
 from packages.adapters.office_inspection import IMAGE_TYPES
 from packages.adapters.office_limits import file_bytes, tool_seconds
-from packages.adapters.office_python import PythonRunner
-from packages.adapters.office_tools import SANDBOX_TOOLS, validate_arguments
-from packages.adapters.platform_store import files, messages, tool_settings
+from packages.adapters.personal_storage import check_space
+from packages.adapters.platform_store import files, messages
 from packages.contracts.common import now, uid
 from packages.contracts.office import FileInfo
 from packages.domain.core import DomainError
@@ -26,6 +25,7 @@ from packages.workpal import office_limit
 
 ALLOWED = {".docx", ".xlsx", ".csv", ".txt", ".md", ".pdf", ".zip", ".rar"} | IMAGE_TYPES
 DATA_FORMATS = {
+    ".doc", ".ppt", ".potx", ".dotx", ".xltx",
     ".pptx", ".json", ".jsonl", ".tsv", ".xml", ".log", ".yaml", ".yml", ".sql",
     ".xls", ".xlsb", ".xlsm", ".ods", ".odt", ".odp", ".rtf", ".parquet", ".ndjson",
     ".db", ".sqlite", ".sqlite3", ".duckdb", ".html", ".htm", ".eml", ".ics",
@@ -76,6 +76,12 @@ class FileService:
 
     def register(self, source, name, user, execution_id=None, conversation_id=None, file_id=None,
                  extracted=False):
+        return self.register_batch(
+            [(source, name)], user, execution_id, conversation_id,
+            upload_id=file_id, extracted=extracted,
+        )[0]
+
+    def _prepare(self, source, name, user, execution_id, conversation_id, file_id, extracted):
         name = Path(name.replace("\\", "/")).name
         name = "".join(c for c in name if ord(c) >= 32 and ord(c) != 127)
         suffix = Path(name).suffix.lower()
@@ -90,23 +96,6 @@ class FileService:
             raise DomainError("FILE_TOO_LARGE", "文件为空或超过允许大小", 413)
         with source.open("rb") as handle:
             checksum = hashlib.file_digest(handle, "sha256").hexdigest()
-        if file_id is not None:
-            with self.p.engine.connect() as c:
-                existing = (
-                    c.execute(select(files).where(files.c.id == file_id, files.c.owner_id == user))
-                    .mappings()
-                    .first()
-                )
-            if existing:
-                if existing["data"]["sha256"] != checksum or existing["data"]["name"] != name:
-                    raise DomainError("IDEMPOTENCY_CONFLICT", "同一上传请求不能替换文件内容", 409)
-                return self.info(existing)
-        file_id = file_id or uid()
-        directory = self.root / user
-        directory.mkdir(mode=0o700, exist_ok=True)
-        destination = directory / (file_id + suffix)
-        shutil.copyfile(source, destination)
-        os.chmod(destination, 0o600)
         data = dict(
             name=name,
             suffix=suffix,
@@ -115,20 +104,67 @@ class FileService:
             sha256=checksum,
             created_at=now(),
         )
-        row = dict(
-            id=file_id,
+        return dict(
+            id=file_id or uid(),
             owner_id=user,
             execution_id=execution_id,
             conversation_id=conversation_id,
             data=data,
         )
-        try:
-            with self.p.engine.begin() as c:
-                c.execute(files.insert().values(**row))
-        except Exception:
-            destination.unlink(missing_ok=True)
-            raise
-        return self.info(row)
+
+    @staticmethod
+    def _check_registration(c, rows, user, upload_id):
+        if upload_id:
+            old = c.execute(
+                select(files).where(files.c.owner_id == user, files.c.id == upload_id)
+            ).mappings().first()
+            if old:
+                if any(old["data"][k] != rows[0]["data"][k] for k in ("name", "sha256")):
+                    raise DomainError("IDEMPOTENCY_CONFLICT", "同一上传请求不能替换文件内容", 409)
+                return old
+        check_space(c, user, sum(row["data"]["size"] for row in rows))
+
+    def register_batch(self, artifacts, user, execution_id=None, conversation_id=None,
+                       *, upload_id=None, extracted=False):
+        if not artifacts:
+            return []
+        if upload_id and len(artifacts) != 1:
+            raise ValueError("An upload has exactly one file")
+        rows = [
+            self._prepare(path, name, user, execution_id, conversation_id, upload_id, extracted)
+            for path, name in artifacts
+        ]
+        # Reject a known overflow before making a second copy of the source files.
+        with self.p.engine.connect() as c:
+            if existing := self._check_registration(c, rows, user, upload_id):
+                return [self.info(existing)]
+        directory = self.root / user
+        directory.mkdir(mode=0o700, exist_ok=True)
+        if directory.is_symlink() or directory.resolve().parent != self.root.resolve():
+            raise DomainError("FILE_UNAVAILABLE", "个人空间暂不可用", 503)
+        # Copy outside the database write lock. Publish the whole tool result in one
+        # transaction so parallel requests cannot overspend or leave partial outputs.
+        with tempfile.TemporaryDirectory(dir=directory) as stage:
+            staged = []
+            for (source, _), row in zip(artifacts, rows):
+                path = Path(stage) / (row["id"] + row["data"]["suffix"])
+                shutil.copyfile(source, path)
+                os.chmod(path, 0o600)
+                staged.append(path)
+            published = []
+            try:
+                with self.p.engine.begin() as c:
+                    c.exec_driver_sql("BEGIN IMMEDIATE")
+                    if existing := self._check_registration(c, rows, user, upload_id):
+                        return [self.info(existing)]
+                    c.execute(files.insert(), rows)
+                    for path in staged:
+                        published.append(path.replace(directory / path.name))
+            except BaseException:
+                for path in published:
+                    path.unlink(missing_ok=True)
+                raise
+        return [self.info(row) for row in rows]
 
     async def upload(self, upload, user, key):
         temporary_root = self.p.root / "office" / "tmp"
@@ -173,90 +209,43 @@ class FileService:
 
 
 class ToolRunner:
-    def __init__(self, platform, file_service, on_start=None):
-        self.p, self.files = platform, file_service
-        self.python = PythonRunner(file_service)
-        self.on_start = on_start
-        self.scan_page = None
-        self.can_scan = lambda: True
+    def __init__(self, file_service):
+        self.files = file_service
 
-    async def run(self, tool, arguments, user, execution_id, conversation_id=None, allowed=None):
-        self.p.get_user(user)
-        with self.p.engine.connect() as c:
-            enabled = c.execute(
-                select(tool_settings.c.enabled).where(tool_settings.c.id == tool)
-            ).scalar_one_or_none()
-        if enabled is False:
-            raise DomainError("TOOL_DISABLED", "此工具已停用", 409)
-        arguments = validate_arguments(tool, arguments)
-        paths = {}
-        input_names = {}
-        for key, value in arguments.items():
-            if key.endswith("file_id") and value:
-                row, path = self.files.require(value, user, allowed)
-                input_names[value] = row["data"]["name"]
-                paths[key] = str(path)
-            elif key == "file_ids":
-                resolved, names = [], []
-                for file_id in value:
-                    row, path = self.files.require(file_id, user, allowed)
-                    resolved.append(str(path))
-                    names.append(row["data"]["name"])
-                    input_names[file_id] = row["data"]["name"]
-                paths[key], paths["file_names"] = resolved, names
-        if self.on_start:
-            self.on_start(execution_id, tool, arguments, input_names.values())
-        if tool in SANDBOX_TOOLS:
-            return await self.python.preset(tool, arguments, user, execution_id, conversation_id, allowed)
-        temporary_root = self.p.root / "office" / "tmp"
-        temporary_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with tempfile.TemporaryDirectory(dir=temporary_root) as directory:
-            pdf_source = arguments.get("file_id") if tool == "pdf_to_excel" and arguments["mode"] == "auto" else None
-            if tool == "export_text" and Path(paths.get("source_file_id","")).suffix == ".pdf":
-                pdf_source = arguments["source_file_id"]
-            inspect_scans = pdf_source and self.scan_page and self.can_scan()
-            request = {**arguments, "_inspect_scans": True} if inspect_scans else arguments
-            data = await self._worker(tool, request, paths, directory)
-            if pages := data["result"].get("_scan_pages"):
-                readings = {}
-                for page in pages:
-                    try:
-                        part = await self.visual(pdf_source, page, user, allowed)
-                        readings[str(page)] = await self.scan_page(execution_id, page, part, input_names[pdf_source])
-                    except (DomainError, ValueError) as exc:
-                        readings[str(page)] = {"note":"该页识别未完成：" + str(exc)[:200]}
-                data = await self._worker(tool, {**arguments, "_visual_pages":readings}, paths, directory)
-            result_files = []
-            for artifact in data["artifacts"]:
-                path = Path(artifact["path"])
-                if path.is_symlink() or not path.resolve().is_relative_to(
-                    Path(directory).resolve()
-                ):
-                    raise DomainError("INVALID_ARTIFACT", status=500)
-                result_files.append(
-                    self.files.register(path, artifact["name"], user, execution_id, conversation_id,
-                                        extracted=tool == "extract_archive")
-                )
-            result = {**data["result"], "files": [f.model_dump() for f in result_files]}
-            if "rows" in result:
-                while (
-                    result["rows"] and len(json.dumps(result, ensure_ascii=False).encode()) > office_limit("preview_bytes")
-                ):
-                    if len(result["rows"]) == 1:
-                        raise DomainError("TOOL_OUTPUT_LIMIT", "单行内容过大，请选择较少字段后读取。", 422)
-                    result["rows"] = result["rows"][: len(result["rows"]) // 2]
-                    result["preview_truncated"] = True
-                if result.get("preview_truncated"):
-                    if "row_numbers" in result:
-                        result["row_numbers"] = result["row_numbers"][:len(result["rows"])]
-                    result["next_offset"] = arguments.get("offset", 0) + len(result["rows"])
-                    result["warnings"] = [
-                        *result.get("warnings", []),
-                        "返回内容过大，已缩减预览；可选择较少字段继续读取，原始文件和计算结果未改变。",
-                    ]
-            return result
+    async def publish(self, artifacts, scope):
+        user = scope["user"]
+        if scope["revoked"]:
+            raise DomainError("TOOL_FORBIDDEN", "任务已停止。", 403)
+        self.files.p.get_user(user)
+        inspected = []
+        for path, name in artifacts:
+            suffix = Path(name).suffix.lower()
+            if suffix not in {".xlsx", ".docx", ".pdf", ".pptx", ".txt", ".md", ".csv"}:
+                continue
+            # Only append a trusted extension to host-generated filenames.
+            source = path.with_suffix(suffix)
+            source.hardlink_to(path)
+            inspected.append({"path": str(source), "name": name})
+        if inspected:
+            await self._worker(
+                "_validate_artifacts",
+                {
+                    "artifacts": inspected,
+                    "name": "workspace",
+                },
+                {},
+                str(artifacts[0][0].parent),
+            )
+            if scope["revoked"]:
+                raise DomainError("TOOL_FORBIDDEN", status=403)
+            self.files.p.get_user(user)
+        saved = self.files.register_batch(
+            artifacts, user, scope["execution_id"], scope["conversation_id"], extracted=True
+        )
+        return [item.model_dump() for item in saved]
 
-    async def _worker(self, tool, arguments, paths, directory):
+    @staticmethod
+    async def _worker(tool, arguments, paths, directory):
         process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-m",
@@ -274,7 +263,7 @@ class ToolRunner:
                         ensure_ascii=False,
                     ).encode()
                 ),
-                timeout=tool_seconds(tool),
+                timeout=tool_seconds(),
             )
         except asyncio.TimeoutError:
             if process.returncode is None:

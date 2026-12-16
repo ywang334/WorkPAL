@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,7 @@ from tests.hardware_fixtures import HardwareFakeClient
 from tests.test_api import headers
 from tests.test_hardware import start, upload, wait
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("WORKPAL_TEST_FIXTURES", Path(__file__).resolve().parents[1]))
 
 
 def group(key="A", kind="AI", independence="C1", status="source", alternative=None):

@@ -69,8 +69,7 @@ class HardwareEngine(SpecialistExecution):
     def __init__(self, db, platform, client, strategy):
         self.db, self.platform, self.client, self.strategy = db, platform, client, strategy
         self.store = HardwareStore(db, platform)
-        self.wake = asyncio.Event()
-        self.active_id = self.active_task = None
+        self.init_queue()
         self.timeout = max(30, int(os.getenv("HARDWARE_MODEL_TIMEOUT_SECONDS", "900")))
         for row in self.store.list(kind="run", status="running"):
             if row["status"] == "running":
@@ -134,7 +133,7 @@ class HardwareEngine(SpecialistExecution):
     def prepare_source(self, content, name, kind="strategy"):
         if (
             not content
-            or len(content) > configuration()["chat"]["file_bytes"]
+            or len(content) > configuration()["uploads"]["file_bytes"]
             or kind not in {"strategy", "interfaces", "catalog"}
         ):
             raise DomainError("HARDWARE_FILE_BUDGET", "文件为空、超过配置大小或资料类型无效。", 422)
@@ -160,7 +159,7 @@ class HardwareEngine(SpecialistExecution):
         for row in self.store.list(owner, task_id, "source", conn):
             if row["data"]["public"]["sha256"] == sha and row["data"]["public"]["kind"] == kind:
                 return HardwareSource.model_validate(row["data"]["public"])
-        if len(self.store.list(owner, task_id, "source", conn)) >= configuration()["chat"]["attachments"]:
+        if len(self.store.list(owner, task_id, "source", conn)) >= configuration()["uploads"]["attachments"]:
             raise DomainError("HARDWARE_FILE_BUDGET", "单任务资料数量已达上限，请新建任务。", 422)
         key = uid()
         relative = f"source/{key}{Path(name).suffix.lower()}"

@@ -1,0 +1,91 @@
+import {test,expect} from '@playwright/test';
+import {downloadArtifact,loginForBrowser} from './office-helpers';
+
+test('个人空间展示历史文件，跨对话复用、下载与清理',async({page,request},info)=>{
+  test.setTimeout(75000);
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  await page.goto('/');
+  const nav=page.getByRole('navigation',{name:'工作区'});
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await expect(nav.locator(':scope > button')).toHaveText(['新聊天','个人空间','智能体中心','Skill 中心','更多']);
+  await expect(button('工具中心')).toHaveCount(0);
+  await button('更多').click();
+  await expect(button('工具中心')).toHaveCount(0);
+  await button('更多').click();
+  const field=page.getByRole('textbox',{name:'任务要求'});
+  const filename='个人空间-' + Date.now() + '.txt';
+  await page.locator('.wp-composer input[type=file]').setInputFiles({name:filename,mimeType:'text/plain',buffer:Buffer.from('我的文件')});
+  await expect(page.locator('.wp-chips')).toContainText(filename);
+  await field.fill('生成测试码');
+  await button('发送消息').click();
+  const artifact=page.locator('article.assistant a.of-file').first();
+  await expect(artifact).toBeVisible({timeout:30000});
+  const output=await artifact.locator('strong').innerText();
+  const url=await artifact.getAttribute('href');
+  await button('个人空间').click();
+  await expect(page).toHaveURL(/#storage$/);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'个人空间'})).toBeVisible();
+  await expect(page.locator('.ps-capacity')).toContainText('50 GB');
+  const list=page.locator('.ps-list');
+  await expect(list).toContainText(filename);
+  await expect(list).toContainText(output);
+  await button('已生成').click();
+  await expect(list).not.toContainText(filename);
+  await expect(list).toContainText(output);
+  const download=await downloadArtifact(page,`.ps-actions a[href="${url}"]`);
+  expect(download.suggestedFilename()).toBe(output);
+  await button('已上传').click();
+  await page.getByRole('searchbox').fill(filename);
+  await expect(list.locator('li')).toHaveCount(1);
+  await button('加入对话 '+filename).click();
+  await expect(page.locator('.wp-chips')).toContainText(filename);
+  await field.fill('保留草稿');
+  await button('个人空间').click();
+  await page.getByLabel('文件排序').selectOption('size');
+  await page.getByRole('searchbox').fill(filename);
+  await expect(list.locator('li')).toHaveCount(1);
+  await button('删除 '+filename).click();
+  await button('取消').click();
+  await expect(list).toContainText(filename);
+  await page.getByLabel('全选本页').check();
+  await button('删除所选').click();
+  await button('确认删除').click();
+  await expect(page.locator('.ps-notice')).toContainText('已删除 1 个文件');
+  await expect(list).not.toContainText(filename);
+  await button('返回聊天').click();
+  await expect(field).toHaveValue('保留草稿');
+  await expect(page.locator('.wp-chips')).toHaveCount(0);
+  await button('个人空间').click();
+  await expect(list).toContainText(output);
+  for(const width of [1365,390,320,844,1024]){
+    await page.setViewportSize({width,height:820});
+    await expect.poll(()=>page.locator('.of-content').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    if(width<900){
+      const row=list.locator('li').first();
+      const size=await row.locator('.ps-size').boundingBox();
+      const controls=await row.locator('.ps-actions').boundingBox();
+      expect(size!.y).toBeGreaterThanOrEqual(controls!.y+controls!.height);
+    }
+    if([1365,390].includes(width))await page.screenshot({path:info.outputPath('space-'+width+'.png')});
+  }
+  await page.locator(`.ps-list li:has(a[href="${url}"]) button[title="删除"]`).click();
+  await button('确认删除').click();
+  await expect(page.locator('.ps-notice')).toBeVisible();
+  expect((await page.request.get(url!)).status()).toBe(404);
+});
+
+test('空间不足时提示清理，保留草稿并可继续发文字', async({page,request})=>{
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  await page.route('**/api/v1/files',route=>route.fulfill({status:409,json:{error:{code:'STORAGE_QUOTA_EXCEEDED',message:'个人空间不足，请清理。'}}}));
+  await page.goto('/');
+  const field=page.getByRole('textbox',{name:'任务要求'});
+  await field.fill('继续文字交流');
+  await page.locator('.wp-composer input[type=file]').setInputFiles({name:'样本.txt',mimeType:'text/plain',buffer:Buffer.from('123')});
+  await page.getByRole('button',{name:'去清理'}).click();
+  await expect(page.locator('.ps-capacity')).toBeVisible();
+  await page.getByRole('button',{name:'返回聊天'}).click();
+  await expect(field).toHaveValue('继续文字交流');
+  await field.press('Enter');
+  await expect(page.locator('article.assistant')).toBeVisible({timeout:20000});
+});

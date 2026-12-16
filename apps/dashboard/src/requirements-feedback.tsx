@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {officeApi,type Schema} from './office-api';
+import {workpalApi,type Schema} from './workpal-api';
 
 type Version=Schema['CardVersion'];
 type Advice=Schema['CardAdvice'];
@@ -14,7 +14,7 @@ export function RequirementsFeedback({version,sources,blocked,focus,onRun}:{vers
   const path=`/requirements/tasks/${version.task_id}/versions/${version.version_id}`;
   useEffect(()=>{
     let alive=true;setAdvice(null);setError('');setNotice('');setEntries({});setConfirmed(false);setSourceIds([]);pending.current=null;
-    void officeApi<Advice>(path+'/advice').then(value=>{if(alive){setAdvice(value);setEntries(Object.fromEntries(value.draft.entries.map(entry=>[entry.issue_id,entry])));setSourceIds(value.draft.approved_source_ids);setConfirmed(value.draft.confirm_design_inputs)}}).catch(e=>{if(alive)setError(e.message)});
+    void workpalApi<Advice>(path+'/advice').then(value=>{if(alive){setAdvice(value);setEntries(Object.fromEntries(value.draft.entries.map(entry=>[entry.issue_id,entry])));setSourceIds(value.draft.approved_source_ids);setConfirmed(value.draft.confirm_design_inputs)}}).catch(e=>{if(alive)setError(e.message)});
     return()=>{alive=false};
   },[path]);
   function edit(issueId:string,text:string,evidenceIds?:string[]){setEntries(previous=>({...previous,[issueId]:{issue_id:issueId,text,evidence_ids:evidenceIds??previous[issueId]?.evidence_ids??[]}}));setNotice('')}
@@ -26,9 +26,9 @@ export function RequirementsFeedback({version,sources,blocked,focus,onRun}:{vers
       if(refine){
         const serialized=JSON.stringify(body);
         if(pending.current?.body!==serialized)pending.current={body:serialized,key:crypto.randomUUID?.()||String(Date.now())};
-        const value=await officeApi<Schema['CardRun']>(path+'/refine',body,'POST',pending.current.key);
+        const value=await workpalApi<Schema['CardRun']>(path+'/refine',body,'POST',pending.current.key);
         pending.current=null;onRun(value);
-      }else{await officeApi<Schema['CardFeedback']>(path+'/feedback',body,'PUT');setNotice('补充内容已保存。')}
+      }else{await workpalApi<Schema['CardFeedback']>(path+'/feedback',body,'PUT');setNotice('补充内容已保存。')}
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   const eligible=sources.filter(source=>source.role==='design_source'&&!source.detached&&['readable','partial'].includes(source.status));

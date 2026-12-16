@@ -5,13 +5,25 @@ import struct
 import zipfile
 from pathlib import Path
 
-import openpyxl
 import pytest
 
 from packages.adapters import office_archives
 from packages.adapters.office_archives import extract_archive
-from tests.test_office_extra_tools import run
-from tests.test_office_platform import headers, register, upload, wait_execution
+import tempfile
+from packages.domain.core import DomainError
+
+def project_archive(client, file):
+    chat=client.app.state.chat
+    user=client.get("/api/v1/auth/me").json()["user"]["id"]
+    _,path=chat.files.require(file["id"],user)
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            result=client.portal.call(chat.runner._worker,"_project_import",{},{"file_id":str(path)},d)
+        except DomainError as exc:
+            return {"files":[], "error":exc.message}
+        files=chat.files.register_batch([(Path(a["path"]),a["name"]) for a in result["artifacts"]],user,extracted=True)
+        return {"files":[f.model_dump() for f in files],"result":result["result"]}
+from tests.test_office_platform import register, upload
 from tests.test_office_platform import office as office_fixture
 
 office = office_fixture
@@ -31,28 +43,21 @@ def test_zip_downloads_preserve_bytes_paths_duplicates_empty_and_unknown_files(o
     entries = [("部门甲/材料.txt", "甲内容"), ("部门乙/材料.txt", "乙内容"),
                ("空文件.txt", b""), ("图像.bin", b"\0\xff\x01"), ("目录/", b"")]
     file = upload(client, "中文.zip", zipped(entries))
-    result = run(client, "extract_archive", {"file_id": file["id"]})
+    result = project_archive(client,file)
     assert result["result"]["file_count"] == 4
     files = result["files"]
     assert [f["name"] for f in files] == ["材料.txt", "材料 (2).txt", "空文件.txt", "图像.bin"]
     assert [client.get(f["download_url"]).content for f in files] == [
         "甲内容".encode(), "乙内容".encode(), b"", b"\0\xff\x01"]
     assert result["result"]["members"][1]["source_path"] == "部门乙/材料.txt"
-    read = run(client, "read_document", {"file_id": files[0]["id"]})
-    assert read["result"]["text"] == "甲内容"
     register(client, "archive-other-user")
     assert client.get(files[0]["download_url"]).status_code == 404
-    rejected = client.post("/api/v1/tool-executions", headers=headers(client),
-                           json={"tool": "extract_archive", "arguments": {"file_id": file["id"]}})
-    assert rejected.status_code == 404
-
-
 @pytest.mark.parametrize("name", ["../outside.txt", "/root/out.txt", "C:\\out.txt",
                                   "folder/../../out.txt", "file.txt:payload", "a\n.txt"])
 def test_paths_are_rejected_without_persisting_partial_files(office, name):
     _, client = office
     file = upload(client, "不安全.zip", zipped([("先读.txt", "先读"), (name, "不应写出")]))
-    result = run(client, "extract_archive", {"file_id": file["id"]}, False)
+    result = project_archive(client,file)
     assert "路径" in result["error"] and not result["files"]
 
 
@@ -95,7 +100,7 @@ def test_zip_links_encryption_corruption_and_limits(tmp_path, monkeypatch):
 def test_rar_versions_decode_real_bytes_in_worker(office, fixture, expected):
     _, client = office
     file = upload(client, fixture, (FIXTURES / fixture).read_bytes())
-    result = run(client, "extract_archive", {"file_id": file["id"]})
+    result = project_archive(client,file)
     assert len(result["files"]) == 1
     assert client.get(result["files"][0]["download_url"]).content == expected
 
@@ -103,7 +108,7 @@ def test_rar_versions_decode_real_bytes_in_worker(office, fixture, expected):
 def test_rar_windows_paths_and_duplicates(office):
     _, client = office
     file = upload(client, "windows.rar", (FIXTURES / "test_read_format_rar_windows.rar").read_bytes())
-    result = run(client, "extract_archive", {"file_id": file["id"]})
+    result = project_archive(client,file)
     assert [f["name"] for f in result["files"]] == ["test.txt", "test (2).txt", "testshortcut.lnk"]
     assert client.get(result["files"][0]["download_url"]).content == b"test text file\r\n"
 
@@ -111,7 +116,7 @@ def test_rar_windows_paths_and_duplicates(office):
 def test_solid_rar5_files_preserve_dictionary_and_contents(office):
     _, client = office
     file = upload(client, "solid.rar", (FIXTURES / "test_read_format_rar5_multiple_files_solid.rar").read_bytes())
-    result = run(client, "extract_archive", {"file_id": file["id"]})
+    result = project_archive(client,file)
     assert len(result["files"]) == 4
     for index, file in enumerate(result["files"], 1):
         expected = b"".join(struct.pack("<I", max(0, k*k-3*k+1+index)) for k in range(1, 1025))
@@ -120,14 +125,15 @@ def test_solid_rar5_files_preserve_dictionary_and_contents(office):
 
 def test_configured_member_limit_leaves_no_registered_files(office, tmp_path, monkeypatch):
     import json
+
     from packages.workpal import configuration
-    site = {**configuration(), "office_limits": {**configuration()["office_limits"], "archive_files": 100}}
+    site = {**configuration(), "tools": {**configuration()["tools"], "archive_files": 100}}
     config = tmp_path / "site.json"
     config.write_text(json.dumps(site))
     monkeypatch.setenv("WORKPAL_CONFIG", str(config))
     _, client = office
     file = upload(client, "many.zip", zipped([(f"{i}.txt", "hello") for i in range(101)]))
-    result = run(client, "extract_archive", {"file_id": file["id"]}, False)
+    result = project_archive(client,file)
     assert "100 个文件" in result["error"] and not result["files"]
 
 
@@ -136,42 +142,8 @@ def test_configured_member_limit_leaves_no_registered_files(office, tmp_path, mo
 def test_rar_links_and_missing_volumes_do_not_produce_partial_results(office, fixture):
     _, client = office
     file = upload(client, fixture, (FIXTURES / fixture).read_bytes())
-    result = run(client, "extract_archive", {"file_id": file["id"]}, False)
+    result = project_archive(client,file)
     assert not result["files"]
-
-
-def test_assistant_extracts_nested_archive_then_reads_real_xlsx(office):
-    app, client = office
-    book = openpyxl.Workbook()
-    book.active.append(["人员", "工时"])
-    book.active.append(["测试人员", 7])
-    raw = io.BytesIO()
-    book.save(raw)
-    book.close()
-    inner = zipped([("表格/工作.xlsx", raw.getvalue())])
-    source = upload(client, "资料.zip", zipped([("附件.zip", inner)]))
-
-    async def assistant(snapshot, history, files, token, on_session):
-        assert "extract_archive" in snapshot["content"]["tools"]
-        assert "extract_archive" in snapshot["skills"][0]["markdown"]
-        on_session("ses_archive_test")
-        first = await app.state.office.call(token, "extract_archive", {"file_id": files[0]["id"]})
-        second = await app.state.office.call(token, "extract_archive", {"file_id": first["files"][0]["id"]})
-        result = await app.state.office.call(token, "read_table", {"file_id": second["files"][0]["id"]})
-        assert result["rows"] == [{"人员": "测试人员", "工时": 7}]
-        return "已读取压缩包内的表格，测试人员工时为 7。"
-
-    app.state.client.office_chat = assistant
-    conversation = client.post("/api/v1/conversations", json={"agent_id": "builtin-agent-general-assistant"},
-                               headers=headers(client)).json()
-    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages",
-                           json={"content": "读压缩包里的表格", "attachment_ids": [source["id"]]},
-                           headers=headers(client))
-    assert response.status_code == 202
-    result = wait_execution(client, response.json()["id"])
-    assert result["status"] == "succeeded", result
-    assert len(result["files"]) == 2
-    assert "7" in result["result"]["message"]
 
 
 @pytest.mark.parametrize("codec,encoding", [("gbk", "auto"), ("utf-8", "auto"), ("big5", "big5")])

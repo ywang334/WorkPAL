@@ -6,28 +6,10 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .app-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .app-sidebar { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--deep); color: var(--wp-subtle); border-right: 1px solid var(--wp-strong); }
 .sidebar-brand { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; height: 76px; padding: 0 15px; }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-mark { display: grid; place-items: center; flex: none; width: 35px; height: 35px; border: 1px solid var(--wp-quiet); border-radius: 7px; color: var(--wp-line); font-size: 13px; font-weight: 800; }
-.brand-name { color: var(--wp-hover); font-size: 10px; font-weight: 750; letter-spacing: .13em; }
 .icon-button { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--wp-secondary); }
 .icon-button:hover:not(:disabled) { background: var(--wp-hover); color: var(--wp-body); }
-.sidebar-close { width: 30px; height: 34px; min-height: 34px; color: var(--wp-stroke); }
-.sidebar-close:hover:not(:disabled) { background: var(--wp-body); color: #fff; }
 .sidebar-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.view-nav { display: flex; flex: none; flex-direction: column; gap: 3px; padding: 0 12px 17px; border-bottom: 1px solid var(--wp-body); }
-.view-nav button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 39px; padding: 9px 12px; border: 0; background: transparent; color: var(--wp-line); text-align: left; font-size: 13px; font-weight: 550; }
-.view-nav button svg { flex: none; opacity: .8; }
-.view-nav button:hover:not(:disabled) { background: var(--wp-strong); color: #fff; }
-.view-nav button.active, .view-nav button.active:hover { background: var(--wp-body); color: var(--wp-divider); }
-.nav-group-label { margin: 16px 12px 6px; color: var(--wp-quiet); font-size: 10px; letter-spacing: .05em; }
 .sidebar-context { display: flex; flex: 1; min-height: 0; flex-direction: column; }
-.sidebar-guide { padding: 22px 24px; }
-.sidebar-guide strong { font-size: 12px; font-weight: 600; color: var(--wp-line); }
-.sidebar-guide p { margin: 8px 0 0; font-size: 12px; color: var(--wp-quiet); }
-.sidebar-foot { display: flex; align-items: center; flex: none; gap: 11px; padding: 16px 18px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--wp-body); }
-.sidebar-foot-mark { display: grid; place-items: center; flex: none; width: 29px; height: 29px; border: 1px solid var(--wp-secondary); border-radius: 50%; color: var(--wp-line); }
-.sidebar-foot strong { font-size: 11px; font-weight: 600; color: var(--wp-divider); }
-.sidebar-foot p { margin: 3px 0 0; color: var(--wp-quiet); font-size: 10px; }
 .rail-resizer { position: absolute; top: 0; bottom: 0; left: calc(var(--rail-width) - 3px); z-index: 5; width: 6px; cursor: col-resize; touch-action: none; }
 .rail-resizer:hover, .rail-resizer:focus-visible { background: #99999999; outline-offset: -2px; }
 .workspace-header { display: flex; align-items: center; flex: none; gap: 12px; min-height: 76px; padding: 12px 25px 12px 18px; border-bottom: 1px solid var(--wp-divider); background: #fff; }
@@ -35,8 +17,6 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .workspace-title h1 { overflow: hidden; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-title p { overflow: hidden; margin: 2px 0 0; font-size: 11px; color: var(--wp-muted); text-overflow: ellipsis; white-space: nowrap; }
 .workspace-meta { display: flex; align-items: center; gap: 20px; }
-.workspace-opencode { display: flex; align-items: center; }
-.workspace-opencode img { display: block; width: 104px; height: auto; opacity: .75; }
 .health { min-height: 29px; padding: 4px 10px; font-size: 10px; border-radius: 7px; }
 .workspace-notices { flex: none; max-height: 25%; overflow: auto; }
 .workspace-notices:empty { display: none; }
@@ -67,11 +47,6 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .run.selected { border-color: var(--wp-muted); }
 .history > button { width: 100%; margin-top: 10px; border-color: var(--wp-secondary); background: transparent; color: var(--wp-divider); }
 .console-intro-title { display: flex; align-items: center; gap: 8px; }
-.catalog { min-height: 0; margin-bottom: 0; }
-.catalog-mobile-select { display: none; }
-.catalog-detail h3, .catalog-item-main { overflow-wrap: anywhere; }
-.catalog-field code { overflow-wrap: anywhere; }
-.template-panel pre { max-height: none; overflow-x: auto; }
 .session-menu { position: fixed; z-index: 40; width: 156px; padding: 5px; border: 1px solid var(--wp-divider); border-radius: 9px; background: #fff; box-shadow: 0 10px 28px #32323229; }
 .session-menu button { display: block; width: 100%; min-height: 40px; padding: 7px 10px; border: 0; background: transparent; text-align: left; font-size: 12px; }
 .session-menu button:hover:not(:disabled) { background: var(--wp-subtle); }
@@ -96,7 +71,6 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .workspace-header { min-height: 64px; padding: 9px 16px 9px 10px; gap: 8px; }
   .workspace-meta { gap: 12px; }
   .page-scroll { padding: 20px; }
-  .registration { grid-template-columns: minmax(0, 1fr); }
   .console-scroll { padding: 18px; }
   .icon-button { width: 42px; height: 42px; min-height: 42px; }
   .chat-session-more { opacity: 1; }
@@ -105,7 +79,6 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .workspace-header { min-height: 64px; padding-right: 12px; }
   .workspace-title h1 { font-size: 15px; }
   .workspace-meta { gap: 8px; }
-  .workspace-opencode img { width: 80px; }
   .health { width: 8px; height: 8px; min-height: 8px; padding: 0; border: 0; border-radius: 50%; font-size: 0; background: #bc8733; }
   .health.ready { background: var(--wp-muted); }
   .workspace-foot { font-size: 9px; }
@@ -117,22 +90,12 @@ button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .console-main .toolbar-actions label { min-width: 0; }
   .console-main .toolbar-actions button { width: auto; min-height: 42px; padding: 9px 12px; }
   .console-main .toolbar select { min-height: 42px; }
-  .catalog-top { min-height: 0; padding: 18px 16px; }
-  .catalog-top h2 { font-size: 18px; }
-  .catalog-layout { min-height: 0; }
-  .catalog-list .catalog-item { display: none; }
-  .catalog-mobile-select { display: flex; flex-direction: column; gap: 7px; padding: 0 16px 18px; font-size: 12px; color: var(--muted); }
-  .catalog-mobile-select select { width: 100%; min-width: 0; max-width: 100%; }
-  .catalog-detail { padding: 22px 16px; }
-  .catalog-detail-head h3 { font-size: 20px; }
-  .catalog-facts { gap: 10px; }
 }
 @media (max-height: 600px) {
   .sidebar-brand { height: 54px; }
   .sidebar-body { overflow-y: auto; overscroll-behavior: contain; }
   .sidebar-context { flex: none; min-height: 190px; }
   .sidebar-context .chat-session-list, .sidebar-context .history { overflow: visible; }
-  .sidebar-foot { padding-top: 9px; padding-bottom: 9px; }
   .workspace-header { min-height: 54px; padding-top: 5px; padding-bottom: 5px; }
   .workspace-foot { padding-top: 3px; padding-bottom: 3px; }
 }

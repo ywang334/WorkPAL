@@ -17,6 +17,8 @@ async def client(monkeypatch):
     monkeypatch.setattr(opencode, "verify_permissions", lambda agents: None)
 
     async def api(method, path, **kwargs):
+        if method == "DELETE":
+            return True
         if path.startswith("/session/"):
             return await client.prompt(**kwargs["json"])
         return {
@@ -127,7 +129,7 @@ async def test_failed_cleanup_cannot_replace_probe_timeout_or_cancellation(clien
 
 
 async def test_abort_itself_is_bounded(client, monkeypatch):
-    monkeypatch.setattr(opencode, "MODEL_PROBE_ABORT_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr("packages.adapters.opencode_runtime.MODEL_PROBE_ABORT_TIMEOUT_SECONDS", 0.01)
     abort_cancelled = asyncio.Event()
 
     async def stalled_prompt(*args, **kwargs):

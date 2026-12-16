@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {officeApi, type Schema} from './office-api';
+import {workpalApi, type Schema} from './workpal-api';
 import './strategy.css';
 import './hardware.css';
 import './software.css';
@@ -26,16 +26,16 @@ export function SoftwareWorkspace(){
   const version=versions.find(v=>v.version_id===versionId)||versions[0],result=version?.result;
   const isProject=run?.request?.generation_mode==='project';
   const active=!!run&&['queued','running'].includes(run.status);
-  const refresh=async()=>setTasks((await officeApi<Schema['SoftwareTasks']>(prefix+'/tasks')).items);
-  useEffect(()=>{void refresh().catch(e=>setError(e.message));void officeApi<Schema['DetailTasks']>('/detail/tasks').then(v=>setDetailTasks(v.items)).catch(()=>{})},[]);
+  const refresh=async()=>setTasks((await workpalApi<Schema['SoftwareTasks']>(prefix+'/tasks')).items);
+  useEffect(()=>{void refresh().catch(e=>setError(e.message));void workpalApi<Schema['DetailTasks']>('/detail/tasks').then(v=>setDetailTasks(v.items)).catch(()=>{})},[]);
   useEffect(()=>{
     if(!selected){setTask(null);setRun(null);setVersions([]);return}
     let alive=true,loading=false,loaded:string|null|undefined;
     const load=async()=>{if(loading)return;loading=true;try{
-      const t=await officeApi<Task>(`${prefix}/tasks/${selected}`);if(!alive)return;
-      const r=t.current_run_id?await officeApi<Run>(`${prefix}/runs/${t.current_run_id}`):null;if(!alive)return;
+      const t=await workpalApi<Task>(`${prefix}/tasks/${selected}`);if(!alive)return;
+      const r=t.current_run_id?await workpalApi<Run>(`${prefix}/runs/${t.current_run_id}`):null;if(!alive)return;
       const latest=r?.version_id||t.current_version_id||null;
-      if(loaded!==latest){const vs=await officeApi<Schema['SoftwareVersions']>(`${prefix}/tasks/${selected}/versions`);if(!alive)return;loaded=latest;setVersions(vs.items)}
+      if(loaded!==latest){const vs=await workpalApi<Schema['SoftwareVersions']>(`${prefix}/tasks/${selected}/versions`);if(!alive)return;loaded=latest;setVersions(vs.items)}
       setTask(t);setRun(r);setConnected(true);
     }catch(e){if(alive){setConnected(false);setError((e as Error).message)}}finally{loading=false}};
     void load();const timer=setInterval(load,1200);window.addEventListener('focus',load);
@@ -44,18 +44,18 @@ export function SoftwareWorkspace(){
   const choose=(id:string)=>{setVersions([]);setTask(null);setRun(null);setSelected(id);setVersionId('');setPath('');setError('');history.replaceState(null,'','#software/'+id)};
   function newForm(){setSelected(null);setDraft(null);setExpected(null);setSource(null);setProject('');setInformation('');setGenerationMode('project');setError('');submission.current=null;history.replaceState(null,'','#software')}
   function revise(){if(!task||!run?.request)return;setDraft(task.task_id);setExpected(task.current_version_id||null);setSource(task.sources.find(s=>run.request?.source_ids.includes(s.source_id))||null);setProject(task.project);setInformation(run.request.information||'');setDialect(run.request.dialect);setRepair(run.request.auto_repair??true);setGenerationMode(run.request.generation_mode||'core');setSelected(null);submission.current=null;history.replaceState(null,'','#software')}
-  async function ensureDraft(){if(draft)return draft;if(!project.trim())throw new Error('请先填写项目名称。');const t=await officeApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()});setDraft(t.task_id);return t.task_id}
-  async function upload(file:File){setBusy(true);setError('');try{const id=await ensureDraft();const form=new FormData();form.append('files',file);form.append('kind','design');setSource(await officeApi<Source>(`${prefix}/tasks/${id}/sources`,form));await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  async function importDetail(){if(!detailVersion)return;setBusy(true);setError('');try{const id=await ensureDraft();setSource(await officeApi<Source>(`${prefix}/tasks/${id}/from-detail`,{schema_version:'1.0',version_id:detailVersion}));await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  async function start(e:React.FormEvent){e.preventDefault();if(!source)return;setBusy(true);setError('');try{const id=await ensureDraft();const body={schema_version:'1.0',source_ids:[source.source_id],expected_version_id:expected,information,dialect,auto_repair:repair,generation_mode:generationMode};const text=JSON.stringify(body);if(submission.current?.body!==text)submission.current={body:text,key:crypto.randomUUID?.()||String(Date.now())};const r=await officeApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);submission.current=null;choose(id);setRun(r);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  async function command(action:'recover'|'cancel'){if(!run)return;setBusy(true);try{setRun(await officeApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}));setError('')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function ensureDraft(){if(draft)return draft;if(!project.trim())throw new Error('请先填写项目名称。');const t=await workpalApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()});setDraft(t.task_id);return t.task_id}
+  async function upload(file:File){setBusy(true);setError('');try{const id=await ensureDraft();const form=new FormData();form.append('files',file);form.append('kind','design');setSource(await workpalApi<Source>(`${prefix}/tasks/${id}/sources`,form));await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function importDetail(){if(!detailVersion)return;setBusy(true);setError('');try{const id=await ensureDraft();setSource(await workpalApi<Source>(`${prefix}/tasks/${id}/from-detail`,{schema_version:'1.0',version_id:detailVersion}));await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function start(e:React.FormEvent){e.preventDefault();if(!source)return;setBusy(true);setError('');try{const id=await ensureDraft();const body={schema_version:'1.0',source_ids:[source.source_id],expected_version_id:expected,information,dialect,auto_repair:repair,generation_mode:generationMode};const text=JSON.stringify(body);if(submission.current?.body!==text)submission.current={body:text,key:crypto.randomUUID?.()||String(Date.now())};const r=await workpalApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);submission.current=null;choose(id);setRun(r);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function command(action:'recover'|'cancel'){if(!run)return;setBusy(true);try{setRun(await workpalApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}));setError('')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
   const currentPath=result&&(path in result.files)?path:Object.keys(result?.files||{})[0]||'';
   return <div className="cs-workspace sw-workspace">
     <header className="cs-intro"><span className="cs-eyebrow">工程工作流 · 第五阶段</span><h2>控制软件编码</h2><p>从详细设计规划模块，生成候选 ST 项目、接口清单和验证计划。</p></header>
     <div className="cs-layout"><aside className="cs-history"><button className="of-primary" onClick={newForm}>＋ 新建编码任务</button>{tasks.map(t=><button className={selected===t.task_id?'selected':''} key={t.task_id} onClick={()=>choose(t.task_id)}>{t.project}<small>{t.current_version_id?'已有源码初版':'查看输入与执行'}</small></button>)}</aside>
       <main className="cs-main">{error&&<p className="error" role="alert">{error}</p>}
       {!selected?<form className="cs-panel sw-form" onSubmit={start}><h3>准备编码依据</h3><label>项目名称<input required maxLength={100} disabled={!!draft} value={project} onChange={e=>setProject(e.target.value)}/></label>
-        {detailTasks.some(t=>t.current_version_id)&&<details><summary>使用已有详细设计</summary><label>第四阶段任务<select defaultValue="" onChange={e=>{setDetailVersion('');setDetailVersions([]);const id=e.target.value;if(id)void officeApi<Schema['DetailVersions']>(`/detail/tasks/${id}/versions`).then(v=>{setDetailVersions(v.items);setDetailVersion(v.items[0]?.version_id||'')}).catch(e=>setError(e.message))}}><option value="">请选择详细设计任务</option>{detailTasks.filter(t=>t.current_version_id).map(t=><option key={t.task_id} value={t.task_id}>{t.project}</option>)}</select></label>{detailVersions.length>0&&<label>生成时间<select value={detailVersion} onChange={e=>setDetailVersion(e.target.value)}>{detailVersions.map(v=><option key={v.version_id} value={v.version_id}>{v.created_at?new Date(v.created_at).toLocaleString('zh-CN'):'生成记录 '+v.number}</option>)}</select></label>}<button type="button" disabled={busy||!detailVersion} onClick={()=>void importDetail()}>导入设计文档</button><p className="sw-note">按实际Word读取；缺少编码所需的完整定义时，请上传完整版。</p></details>}
+        {detailTasks.some(t=>t.current_version_id)&&<details><summary>使用已有详细设计</summary><label>第四阶段任务<select defaultValue="" onChange={e=>{setDetailVersion('');setDetailVersions([]);const id=e.target.value;if(id)void workpalApi<Schema['DetailVersions']>(`/detail/tasks/${id}/versions`).then(v=>{setDetailVersions(v.items);setDetailVersion(v.items[0]?.version_id||'')}).catch(e=>setError(e.message))}}><option value="">请选择详细设计任务</option>{detailTasks.filter(t=>t.current_version_id).map(t=><option key={t.task_id} value={t.task_id}>{t.project}</option>)}</select></label>{detailVersions.length>0&&<label>生成时间<select value={detailVersion} onChange={e=>setDetailVersion(e.target.value)}>{detailVersions.map(v=><option key={v.version_id} value={v.version_id}>{v.created_at?new Date(v.created_at).toLocaleString('zh-CN'):'生成记录 '+v.number}</option>)}</select></label>}<button type="button" disabled={busy||!detailVersion} onClick={()=>void importDetail()}>导入设计文档</button><p className="sw-note">按实际Word读取；缺少编码所需的完整定义时，请上传完整版。</p></details>}
         <label className="sw-upload">上传测控系统详细设计方案<input type="file" accept=".docx" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.target.value=''}}/></label>
         {source&&<p className="sw-source">{source.name}<small>已读取 {source.count} 个{generationMode==='project'?'工作项':'控制用例'} · 原件已冻结</small></p>}
         <label>生成范围<select aria-label="生成范围" value={generationMode} onChange={e=>setGenerationMode(e.target.value as typeof generationMode)}><option value="project">按详细设计生成项目</option><option value="full">按约定表格生成完整工程</option><option value="core">给水样例核心模块</option></select></label>

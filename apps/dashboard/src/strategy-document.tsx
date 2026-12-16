@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 
 type Version=Schema['StrategyVersion'];
 const status:Record<string,string>={derived_design:'本方案推导',candidate:'候选方案',input_conflict:'输入存在冲突',input_required:'需补齐设计输入'};

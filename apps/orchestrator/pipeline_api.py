@@ -3,17 +3,12 @@
 from fastapi import Depends
 from sqlalchemy import and_, func, or_, select
 
+from apps.orchestrator.engineering import STAGES
 from packages.adapters.pipeline_records import DELETED_PROJECT
 from packages.contracts.pipeline import PipelineProjectRename, PipelineStage, PipelineTasks
 from packages.domain.core import DomainError
 
-PROJECT_NAMES = {
-    "requirements": "module_name",
-    "strategy": "project",
-    "hardware": "project",
-    "detail": "project",
-    "software": "project",
-}
+PROJECT_NAMES = {stage.name: stage.project_field for stage in STAGES}
 
 
 def project_name(records, field):

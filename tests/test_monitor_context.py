@@ -211,7 +211,7 @@ async def test_monitor_cancel_cleans_mcp_without_calling_model(monitor_backend):
 
 
 async def test_monitor_read_deadline_closes_mcp_without_calling_model(monitor_backend, monkeypatch):
-    from packages.adapters import opencode
+    from packages.adapters import control_protocol as opencode
 
     state = monitor_backend
     state.block = True

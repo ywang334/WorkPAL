@@ -1,7 +1,7 @@
 import {Children, Fragment, isValidElement, useEffect, useRef, useState} from "react";
 import Markdown, {type Components} from "react-markdown";
 import remarkGfm from "remark-gfm";
-import {FileCards, ReviewNote, terminal, type Execution, type OfficeMessage} from "./office-api";
+import {FileCards, terminal, type Execution, type ConversationMessage} from "./workpal-api";
 import {Icon} from "./workpal-chat";
 import {ExecutionProgress} from "./execution-progress";
 
@@ -38,36 +38,23 @@ export function Answer({value}:{value:string}) {
 }
 
 function LiveActivity({run,showText}:{run:Execution;showText:boolean}) {
-  const [live,setLive]=useState(""),[lost,setLost]=useState(false);
-  useEffect(()=>{
-    const source=new EventSource("/api/v1/executions/"+encodeURIComponent(run.id)+"/output");
-    source.onmessage=e=>{try {
-      const update=JSON.parse(e.data);
-      if(typeof update.text==="string" && update.text.trim())setLive(update.text);
-      setLost(false);
-    } catch {setLost(true);}};
-    source.onopen=()=>setLost(false);
-    source.onerror=()=>setLost(true);
-    return ()=>source.close();
-  },[run.id]);
+  const {liveText:live} = run;
   return <div className="wp-turn-activity wp-turn-active">
     <ExecutionProgress run={run}/>
-    {lost&&<small role="status">正在重新连接</small>}
     {showText&&live&&<div className="wp-live"><Answer value={live}/></div>}
   </div>;
 }
 
 function FinishedActivity({run}:{run:Execution}) {
   return <div className="wp-turn-activity wp-turn-finished">
-    {run.error&&<p className="wp-interruption" role="status">{run.error} 可调整输入后重新发送。</p>}
+    {run.error&&run.error!==run.storage_warning&&<p className="wp-interruption" role="status">{run.error} 可调整输入后重新发送。</p>}
     {run.status==="cancelled"&&!run.error&&<p className="wp-interruption">已停止生成，可以继续提问。</p>}
     {run.status!=="succeeded"&&<FileCards files={run.files}/>}
-    <ReviewNote review={run.result?.review}/>
     <ExecutionProgress run={run}/>
   </div>;
 }
 
-export function Transcript({messages,runs}:{messages:OfficeMessage[];runs:Execution[]}) {
+export function Transcript({messages,runs}:{messages:ConversationMessage[];runs:Execution[]}) {
   const byId=new Map(runs.map(run=>[run.id,run]));
   const answered=new Set(messages.filter(m=>m.role==="assistant").map(m=>m.execution_id));
   return <>{messages.map(message=>{
@@ -76,10 +63,11 @@ export function Transcript({messages,runs}:{messages:OfficeMessage[];runs:Execut
     return <Fragment key={message.id}><article className={"of-message "+message.role} aria-label={message.role==="user"?"你的提问":"助手回答"}>
       {message.role==="user"?<div className="wp-user-bubble">{message.content}</div>:<Answer value={message.content}/>}
       {message.skill&&<small className="wp-used-skill"><Icon name="skills"/>{message.skill.title}</small>}
-      {message.tools?.map(t=><small className="wp-used-skill" key={t.id}><Icon name="tools"/>{t.title}</small>)}
       {!!message.files.length&&<FileCards files={message.files}/>}
       {message.role==="assistant"&&<Copy value={message.content} label="复制回答"/>}
     </article>
+      {run?.storage_warning&& (message.role==="assistant"||!hasAnswer)&&
+        <p className="wp-interruption" role="status">{run.storage_warning} <a href="#storage">去清理</a></p>}
       {run && !terminal.has(run.status) && message.role==="user" && <LiveActivity run={run} showText={!hasAnswer}/>}
       {run && terminal.has(run.status) && (message.role==="assistant" || !hasAnswer) && <FinishedActivity run={run}/>}
     </Fragment>;

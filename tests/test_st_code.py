@@ -14,7 +14,7 @@ from packages.adapters.st_code import (
     tokens,
     validate_result,
 )
-from packages.contracts.st_code import STStart, STTestCheck
+from packages.contracts.st_code import ST_LIMITS, STStart, STTestCheck
 from packages.domain.core import DomainError
 from tests.auth_helpers import AuthenticatedClient as TestClient
 from tests.fakes import FakeClient
@@ -180,8 +180,8 @@ def test_model_timeout_is_terminal_and_does_not_resubmit(tmp_path, monkeypatch):
     [
         dict(code=" "),
         dict(code="\x00bad"),
-        dict(code="a" * 6001),
-        dict(code="x\n" * 10001),
+        dict(code="a" * (ST_LIMITS["st_line_chars"]+1)),
+        dict(code="x\n" * (ST_LIMITS["st_file_lines"]+1)),
         dict(actions=[]),
         dict(actions=["comment", "comment"]),
         dict(filename="../bad.st"),

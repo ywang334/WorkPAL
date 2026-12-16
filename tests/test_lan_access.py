@@ -26,13 +26,13 @@ def test_whitelisted_clients_can_read_and_write(lan_app, peer):
         token = client.get("/api/v1/csrf-token")
         assert token.status_code == 200
         response = client.post(
-            "/api/v1/chat/sessions",
-            json={"schema_version": "1.0"},
+            "/api/v1/conversations",
+            json={"agent_id": "builtin-agent-general-assistant"},
             headers={"Origin": "http://10.70.100.220:3000",
                      "X-CSRF-Token": token.json()["token"], "Idempotency-Key": "new"},
         )
         assert response.status_code == 201, response.text
-        assert response.headers["X-OpenCode-Demo"] == "lan-fix-20261014"
+        assert response.json()["agent_id"] == "builtin-agent-general-assistant"
 
 
 @pytest.mark.parametrize("peer", ["10.70.128.1", "10.71.0.9", "192.168.1.42", "unknown"])
@@ -61,7 +61,7 @@ def test_current_port_local_origins_remain_usable(lan_app, origin):
     with TestClient(lan_app, client=("127.0.0.1", 12345)) as client:
         token = client.get("/api/v1/csrf-token").json()["token"]
         response = client.post(
-            "/api/v1/chat/sessions", json={"schema_version": "1.0"},
+            "/api/v1/conversations", json={"agent_id": "builtin-agent-general-assistant"},
             headers={"Origin": origin, "X-CSRF-Token": token, "Idempotency-Key": "local"},
         )
         assert response.status_code == 201
@@ -76,7 +76,7 @@ def test_lan_writes_still_require_exact_origin_and_csrf(lan_app, origin, valid_t
     with TestClient(lan_app, client=("10.70.100.42", 12345)) as client:
         token = client.get("/api/v1/csrf-token").json()["token"]
         response = client.post(
-            "/api/v1/chat/sessions", json={"schema_version": "1.0"},
+            "/api/v1/conversations", json={"agent_id": "builtin-agent-general-assistant"},
             headers={"Origin": origin, "X-CSRF-Token": token if valid_token else "wrong",
                      "Idempotency-Key": "invalid"},
         )

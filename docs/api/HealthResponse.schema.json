@@ -51,6 +51,13 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "capabilities": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Capabilities",
+      "type": "object"
+    },
     "live": {
       "title": "Live",
       "type": "boolean"
@@ -74,6 +81,7 @@
   },
   "required": [
     "schema_version",
+    "capabilities",
     "live",
     "ready",
     "degraded",

@@ -23,6 +23,8 @@ def model_connection(settings):
         if settings.model_services:
             connection = next(item.connection for item in settings.model_services
                               if (item.connection.provider, item.connection.model) == (settings.provider, settings.model))
+            if not connection.base_url:
+                raise ValueError()
             return connection.base_url + "/chat/completions", connection.api_key
         if settings.provider == PROJECT_PROVIDER:
             project_model = load_project_model()
@@ -111,11 +113,17 @@ async def generate(settings, schema, payload, instruction, request_id):
         # than the legacy vLLM chat template extension.
         body.pop("chat_template_kwargs")
         connection = service.connection if service else load_project_model()
-        body.update(connection.extra_body)
+        # Native options can include provider-specific fields. The ST contract
+        # owns the target model, messages and non-streaming response schema.
+        body.update({k: v for k, v in connection.extra_body.items()
+                     if k not in {"model", "messages", "stream", "response_format"}})
+        body["model"] = connection.api_model or connection.model
         # OpenCode's compatible SDK uses the camelCase option for this wire field.
         if "reasoningEffort" in body:
             body.setdefault("reasoning_effort", body.pop("reasoningEffort"))
-        body["max_tokens"] = connection.output_budget(body["max_tokens"])
+        # This endpoint uses its own structured response contract, outside OpenCode.
+        cap = connection.output_tokens or min(connection.context_tokens, 8192)
+        body["max_tokens"] = min(cap, body["max_tokens"] + max(0, cap - 8192))
         # Structured ST stages use a non-streaming response without reasoning text.
         if service and body.get("enable_thinking"):
             body["enable_thinking"] = False
@@ -124,7 +132,7 @@ async def generate(settings, schema, payload, instruction, request_id):
     if schema.__name__.startswith("STProject") and sum(len(m["content"].encode()) for m in body["messages"]) > 25500:
         raise DomainError("ST_CONTEXT_BUDGET", "本阶段输入超过模型上下文预算，未发送推理请求。", 422)
     try:
-        async with httpx.AsyncClient(trust_env=bool(service and service.mode == "api"), timeout=configuration()["workflows"]["model_seconds"]) as client:
+        async with httpx.AsyncClient(trust_env=bool(service and service.mode == "api"), timeout=configuration()["engineering"]["model_seconds"]) as client:
             async with client.stream(
                 "POST",
                 url,

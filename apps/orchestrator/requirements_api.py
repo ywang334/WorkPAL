@@ -115,7 +115,7 @@ def install_requirements_routes(app, identity, writer, write_idempotent):
     async def upload(task_id: str, request: Request, auth=Depends(writer)):
         e, user = engine(), auth[0]
         task = e.task(task_id, user)
-        form = await request.form(max_files=configuration()["chat"]["attachments"], max_fields=8, max_part_size=file_bytes())
+        form = await request.form(max_files=configuration()["uploads"]["attachments"], max_fields=8, max_part_size=file_bytes())
         role = form.get("role", "design_source")
         if role not in {"design_source", "baseline_card"}:
             raise DomainError("VALIDATION_ERROR", "未知资料角色", 422)

@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 import type {StageId} from './pipeline';
 
 /** One unit of agent work, normalised across the five pipeline stages. */

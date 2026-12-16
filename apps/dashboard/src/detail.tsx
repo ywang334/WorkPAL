@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {officeApi, type Schema} from './office-api';
+import {workpalApi, type Schema} from './workpal-api';
 import './strategy.css';
 import './hardware.css';
 import './detail.css';
@@ -25,7 +25,7 @@ export function DetailWorkspace(){
   const draftPromise=useRef<Promise<string>|null>(null);
   const version=versions.find(v=>v.version_id===versionId)||versions[0]; const result=version?.result;
   const active=!!run&&['queued','running'].includes(run.status);
-  async function refresh(){setTasks((await officeApi<Schema['DetailTasks']>(prefix+'/tasks')).items)}
+  async function refresh(){setTasks((await workpalApi<Schema['DetailTasks']>(prefix+'/tasks')).items)}
   useEffect(()=>{void refresh().catch(e=>setError(e.message))},[]);
   useEffect(()=>{
     if(!selected){setTask(null);setRun(null);setVersions([]);return}
@@ -33,12 +33,12 @@ export function DetailWorkspace(){
     const load=async()=>{
       if(loading)return; loading=true;
       try{
-        const t=await officeApi<Task>(`${prefix}/tasks/${selected}`);
+        const t=await workpalApi<Task>(`${prefix}/tasks/${selected}`);
         if(!alive)return;
-        const r=t.current_run_id?await officeApi<Run>(`${prefix}/runs/${t.current_run_id}`):null;
+        const r=t.current_run_id?await workpalApi<Run>(`${prefix}/runs/${t.current_run_id}`):null;
         if(!alive)return;
         const latest=r?.version_id||t.current_version_id||null;
-        if(loaded!==latest){const v=await officeApi<Schema['DetailVersions']>(`${prefix}/tasks/${selected}/versions`);if(!alive)return;loaded=latest;setVersions(v.items);if(latest)void refresh().catch(()=>{})}
+        if(loaded!==latest){const v=await workpalApi<Schema['DetailVersions']>(`${prefix}/tasks/${selected}/versions`);if(!alive)return;loaded=latest;setVersions(v.items);if(latest)void refresh().catch(()=>{})}
         setTask(t);setRun(r);setConnected(true);
       }catch(e){if(alive){setConnected(false);setError((e as Error).message)}}finally{loading=false}
     };void load();const timer=setInterval(load,1200);window.addEventListener('focus',load);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',load)};
@@ -46,11 +46,11 @@ export function DetailWorkspace(){
   function choose(id:string){setSelected(id);setVersionId('');setQuery('');setTab('cases');setError('');history.replaceState(null,'','#detail/'+id)}
   function newForm(){setSelected(null);setDraftId(null);draftPromise.current=null;setExpected(null);setSources([]);setProject('');setInformation('');setStrict(false);setHardwareMode('unified');setError('');submission.current=null;history.replaceState(null,'','#detail')}
   function revise(){if(!task||!run?.request)return;setSelected(null);setDraftId(task.task_id);setExpected(task.current_version_id||null);const chosen=task.sources.filter(s=>run.request?.source_ids.includes(s.source_id));setSources(chosen);const io=chosen.find(s=>s.kind==='io'),diagram=chosen.find(s=>s.kind==='diagram');setHardwareMode(io&&(!diagram||io.sha256===diagram.sha256)&&io.name.endsWith('.xlsx')?'unified':'separate');setProject(task.project);setInformation(run.request.information||'');setStrict(run.request.review_mode==='strict');submission.current=null;history.replaceState(null,'','#detail')}
-  async function ensureDraft(){if(draftId)return draftId;if(draftPromise.current)return draftPromise.current;if(!project.trim())throw new Error('请先填写项目名称。');draftPromise.current=officeApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()}).then(t=>{setDraftId(t.task_id);return t.task_id}).catch(error=>{draftPromise.current=null;throw error});return draftPromise.current}
-  async function upload(file:File,kind:Source['kind']){setBusy(true);setError('');try{const id=await ensureDraft();const body=new FormData();body.append('files',file);body.append('kind',kind);const s=await officeApi<Source>(`${prefix}/tasks/${id}/sources`,body);setSources(old=>[...old.filter(v=>v.kind!==kind),s]);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function ensureDraft(){if(draftId)return draftId;if(draftPromise.current)return draftPromise.current;if(!project.trim())throw new Error('请先填写项目名称。');draftPromise.current=workpalApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()}).then(t=>{setDraftId(t.task_id);return t.task_id}).catch(error=>{draftPromise.current=null;throw error});return draftPromise.current}
+  async function upload(file:File,kind:Source['kind']){setBusy(true);setError('');try{const id=await ensureDraft();const body=new FormData();body.append('files',file);body.append('kind',kind);const s=await workpalApi<Source>(`${prefix}/tasks/${id}/sources`,body);setSources(old=>[...old.filter(v=>v.kind!==kind),s]);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
   function changeHardwareMode(mode:'unified'|'separate'){if(mode!==hardwareMode){setHardwareMode(mode);setSources(old=>old.filter(s=>!['io','diagram'].includes(s.kind)))}}
-  async function start(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const id=await ensureDraft();const body={schema_version:'1.0',source_ids:sources.map(s=>s.source_id),information,review_mode:strict?'strict':'basic',expected_version_id:expected};const serialized=JSON.stringify(body);if(submission.current?.body!==serialized)submission.current={body:serialized,key:crypto.randomUUID?.()||String(Date.now())};const r=await officeApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);submission.current=null;choose(id);setRun(r);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  async function command(action:'recover'|'cancel'){if(!run)return;setBusy(true);try{setRun(await officeApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}));setError('')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function start(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const id=await ensureDraft();const body={schema_version:'1.0',source_ids:sources.map(s=>s.source_id),information,review_mode:strict?'strict':'basic',expected_version_id:expected};const serialized=JSON.stringify(body);if(submission.current?.body!==serialized)submission.current={body:serialized,key:crypto.randomUUID?.()||String(Date.now())};const r=await workpalApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);submission.current=null;choose(id);setRun(r);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function command(action:'recover'|'cancel'){if(!run)return;setBusy(true);try{setRun(await workpalApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}));setError('')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
   const designSteps=run?.steps.filter(step=>step.key.startsWith('doc-'))||[];
   const stage=run?.stage==='audit'?'validate':run?.stage;
   const filteredCases=result?.cases.filter(c=>!query||`${c.id} ${c.title} ${c.entry} ${c.logic}`.toLowerCase().includes(query.toLowerCase()))||[];

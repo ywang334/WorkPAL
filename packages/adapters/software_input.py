@@ -16,7 +16,7 @@ from packages.workpal import configuration
 
 
 def parse_design(content, name):
-    if Path(name).suffix.lower() != ".docx" or not content or len(content) > configuration()["chat"]["file_bytes"]:
+    if Path(name).suffix.lower() != ".docx" or not content or len(content) > configuration()["uploads"]["file_bytes"]:
         raise DomainError("SOFTWARE_INPUT_INVALID", "请上传符合站点大小限制的详细设计方案 Word 文件。", 422)
     checked_archive(io.BytesIO(content))
     try:

@@ -5,7 +5,6 @@ import time
 
 from apps.orchestrator.config import Settings
 from apps.orchestrator.main import create_app as production_create_app
-from apps.orchestrator.main import requests_check
 from packages.adapters.example import ExampleObservationSource
 from packages.domain.states import TERMINAL
 from tests.auth_helpers import AuthenticatedClient as TestClient
@@ -81,7 +80,9 @@ def test_backend_and_virtual_loop_have_independent_lifecycles(tmp_path):
     with TestClient(app) as client:
         latest = client.get("/api/v1/telemetry/improvable/latest").json()
         assert not latest["running"] and not latest["window_ready"]
-        assert not client.get("/api/v1/health").json()["ready"]
+        health=client.get("/api/v1/health").json()
+        assert health["ready"] and health["degraded"]
+        assert [c["name"] for c in health["components"] if not c["ready"]] == ["observation"]
         response = client.post(
             "/api/v1/triggers",
             json={"schema_version": "1.0", "scenario_id": "improvable"},
@@ -158,99 +159,11 @@ def test_backend_freezes_external_loop_window_on_check(tmp_path, monkeypatch):
             client.portal.call(loop.close)
 
 
-def test_reception_chat_and_check_routing(tmp_path):
-    assert requests_check("请检查 PID 状态")
-    assert requests_check("现在诊断压力回路")
-    assert not requests_check("如何检查 PID 状态？")
-    assert not requests_check("请解释 PID 的作用")
-    assert not requests_check("请分析 PID 的原理")
-    assert not requests_check("不要检查 PID")
-    with TestClient(create_app(Settings(state_dir=tmp_path), client_factory=FakeClient)) as client:
-        session = client.post(
-            "/api/v1/chat/sessions",
-            json={"schema_version": "1.0"},
-            headers=headers(client, "session"),
-        ).json()
-        sid = session["session_id"]
-        path = f"/api/v1/chat/sessions/{sid}/messages"
-        question = {
-            "schema_version": "1.0",
-            "message": "如何检查 PID 状态？",
-            "scenario_id": "normal",
-        }
-        first = client.post(path, json=question, headers=headers(client, "question"))
-        assert first.status_code == 200, first.text
-        assert first.json()["response"]["content"].startswith("Fake reception")
-        assert first.json()["response"]["run_id"] is None
-        assert (
-            client.post(path, json=question, headers=headers(client, "question")).json()
-            == first.json()
-        )
-        assert client.get("/api/v1/runs").json()["items"] == []
-        check = {"schema_version": "1.0", "message": "请检查 PID 状态", "scenario_id": "normal"}
-        second = client.post(path, json=check, headers=headers(client, "check"))
-        assert second.status_code == 200, second.text
-        run_id = second.json()["response"]["run_id"]
-        assert run_id
-        assert second.json()["response"]["role"] == "system"
-        assert (
-            client.post(path, json=check, headers=headers(client, "check")).json() == second.json()
-        )
-        assert client.post(path, json={**check, "scenario_id": "improvable"}, headers=headers(client, "check")).status_code == 409
-        assert len(client.get(path).json()["items"]) == 4
-        assert (
-            client.get("/api/v1/chat/sessions").json()["items"][0]["title"] == question["message"]
-        )
-    with TestClient(
-        create_app(Settings(state_dir=tmp_path), client_factory=FakeClient, worker_enabled=False)
-    ) as client:
-        assert len(client.get(path).json()["items"]) == 4
-        assert client.get("/api/v1/chat/sessions").json()["items"][0]["session_id"] == sid
-
-
-def test_chat_user_isolation(tmp_path):
-    config = Settings(
-        state_dir=tmp_path,
-        local_dev=False,
-        proxy_token="x" * 32,
-        allowed_origin="https://demo.test",
-    )
-    with TestClient(create_app(config, client_factory=FakeClient, worker_enabled=False)) as client:
-        client.headers.update({"X-Demo-Proxy-Token": "x" * 32, "X-Authenticated-User": "alice"})
-        sid = client.post(
-            "/api/v1/chat/sessions",
-            json={"schema_version": "1.0"},
-            headers=headers(client, "new", "https://demo.test"),
-        ).json()["session_id"]
-        client.app.state.platform.create_user("bob", "Bob", "regression-test-password")
-        token, _, _ = client.app.state.platform.login("bob", "regression-test-password")
-        client.cookies.clear()
-        client.cookies.set("office_session", token)
-        assert client.get(f"/api/v1/chat/sessions/{sid}/messages").status_code == 404
-        assert client.patch(f"/api/v1/chat/sessions/{sid}", json={"schema_version": "1.0", "title": "别人的对话"}, headers=headers(client, "rename", "https://demo.test")).status_code == 404
-        assert client.request("DELETE", f"/api/v1/chat/sessions/{sid}", json={}, headers=headers(client, "delete", "https://demo.test")).status_code == 404
-        assert (
-            client.post(
-                f"/api/v1/chat/sessions/{sid}/messages",
-                json={"schema_version": "1.0", "message": "hello"},
-                headers=headers(client, "send", "https://demo.test"),
-            ).status_code
-            == 404
-        )
-
-
-def test_chat_rename_and_delete(tmp_path):
-    with TestClient(create_app(Settings(state_dir=tmp_path), client_factory=FakeClient, worker_enabled=False)) as client:
-        sid = client.post("/api/v1/chat/sessions", json={"schema_version": "1.0"}, headers=headers(client, "new")).json()["session_id"]
-        path = f"/api/v1/chat/sessions/{sid}"
-        assert client.patch(path, json={"schema_version": "1.0", "title": "  设备讨论  "}, headers=headers(client, "rename")).json()["title"] == "设备讨论"
-        assert client.patch(path, json={"schema_version": "1.0", "title": "  "}, headers=headers(client, "empty")).status_code == 422
-        assert client.get("/api/v1/chat/sessions").json()["items"][0]["title"] == "设备讨论"
-        client.post(path + "/messages", json={"schema_version": "1.0", "message": "你好"}, headers=headers(client, "message"))
-        assert client.request("DELETE", path, json={}, headers=headers(client, "delete")).status_code == 200
-        assert client.get("/api/v1/chat/sessions").json()["items"] == []
-        assert client.get(path + "/messages").status_code == 404
-        assert client.request("DELETE", path, json={}, headers=headers(client, "delete-again")).status_code == 404
+def test_only_current_conversation_routes_are_registered(tmp_path):
+    app = create_app(Settings(state_dir=tmp_path), client_factory=FakeClient, worker_enabled=False)
+    routes = app.openapi()["paths"]
+    assert "/api/v1/conversations/{conversation_id}/messages" in routes
+    assert not any(p.startswith("/api/v1/chat/") for p in routes)
 
 
 def test_auth_and_csrf(tmp_path):
@@ -495,7 +408,7 @@ def test_health_reports_actual_migrated_database_revision(tmp_path):
             return next(c for c in client.get("/api/v1/health").json()["components"]
                         if c["name"] == "database")["version"]
 
-        assert database_version() == "0012"
+        assert database_version() == "0015"
         with app.state.db.engine.begin() as conn:
             conn.execute(text("UPDATE alembic_version SET version_num = 'test-revision'"))
         assert database_version() == "test-revision"

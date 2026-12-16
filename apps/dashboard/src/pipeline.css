@@ -390,18 +390,18 @@
 }
 
 /* Compact global top bar while this feature is open: just tall enough for its content. */
-.office-root .of-topbar.of-topbar-compact { min-height: 0; padding: 6px 24px; gap: 10px; }
+.workpal-root .of-topbar.of-topbar-compact { min-height: 0; padding: 6px 24px; gap: 10px; }
 .of-topbar-compact .of-breadcrumb { display: none; }
-.office-root .of-topbar-compact h1 { font-size: 16px; line-height: 1.4; margin: 0; }
+.workpal-root .of-topbar-compact h1 { font-size: 16px; line-height: 1.4; margin: 0; }
 .of-topbar-compact .of-sidebar-toggle { width: 30px; height: 30px; min-height: 30px; }
 .of-topbar-compact .of-top-actions { gap: 8px; }
-.office-root .of-topbar-compact .of-model-select { display: flex; flex-direction: row; align-items: center; gap: 6px; }
-.office-root .of-topbar-compact .of-model-select select { min-height: 28px; padding: 3px 26px 3px 8px; font-size: 12.5px; }
+.workpal-root .of-topbar-compact .of-model-select { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.workpal-root .of-topbar-compact .of-model-select select { min-height: 28px; padding: 3px 26px 3px 8px; font-size: 12.5px; }
 .of-topbar-compact .of-opencode-logo { height: 15px; width: auto; }
 .of-topbar-compact .of-model { padding: 4px 9px; }
-.office-root .of-topbar-compact .of-model-select span { white-space: nowrap; }
+.workpal-root .of-topbar-compact .of-model-select span { white-space: nowrap; }
 .of-topbar-compact .of-top-actions { flex-wrap: nowrap; }
-.office-root .of-topbar-compact .of-model-select { margin: 0; }
+.workpal-root .of-topbar-compact .of-model-select { margin: 0; }
 
 /* pause / continue / terminate */
 .ap-text { background: none; border: 0; color: var(--ap-muted); padding: 8px 6px; font-size: 13px; }

@@ -29,7 +29,9 @@ def test_four_cli_commands_share_service_worker_and_preserve_versions(tmp_path, 
         )
         assert exported["artifact"]["name"].endswith(".docx")
         audited = command(["audit-coverage", first["task_id"], "--version-id", first["version_id"]])
-        assert audited["status"] == "completed" and audited["audit"]["verdict"] == "fail"
+        # document-v3 uses the document review fixture, which returns no findings.
+        assert audited["status"] == "completed" and audited["audit"]["verdict"] == "pass"
+        assert first["request"]["workflow_version"] == "document-v3"
         info.write_text("补充功能：异常监视与人工恢复。")
         improved = command(
             [

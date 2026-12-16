@@ -1,6 +1,49 @@
 import {expect,test} from '@playwright/test';
 import {loginForBrowser} from './office-helpers';
 
+test('排队、工具执行、断线和保存期间不沿用思考状态',async({page,request})=>{
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  const id='progress-test',time='2026-12-01T03:00:00Z';
+  const conversation={id,title:'活动测试',agent_id:'builtin-agent-general-assistant',agent_title:'通用助手',created_at:time,examples:[]};
+  const run={id:'execution-test',kind:'agent',status:'running',conversation_id:id,created_at:time,
+    events:[{time,label:'正在思考'}],files:[],result:null,error:null};
+  await page.route('**/api/v1/conversations',route=>route.fulfill({json:{items:[conversation]}}));
+  await page.route('**/api/v1/conversations/'+id+'/messages',route=>route.fulfill({json:{items:[
+    {id:'question',role:'user',content:'读取文档',execution_id:run.id,created_at:time,files:[]},
+  ]}}));
+  await page.route('**/api/v1/executions?conversation_id='+id,route=>route.fulfill({json:[{...run,status:'queued'}]}));
+  await page.addInitScript(()=>{
+    class ProgressStream {
+      onmessage?: (e:MessageEvent)=>void;
+      onerror?: ()=>void;
+      constructor() {
+        Object.assign(window,{pushStatus:(event:unknown)=>event
+          ?this.onmessage?.(new MessageEvent('message',{data:JSON.stringify(event)}))
+          :this.onerror?.()});
+      }
+      close() {}
+    }
+    Object.assign(window,{EventSource:ProgressStream});
+  });
+  await page.goto('/#work/'+id);
+  const head=page.locator('.wp-turn-head');
+  const send=(value:unknown)=>page.evaluate(data=>(window as Window & {pushStatus:(v:unknown)=>void}).pushStatus(data),value);
+  await expect(head).toHaveText('已收到请求，正在排队');
+  await page.waitForFunction(()=>'pushStatus' in window);
+  await send({execution:run,activity:'thinking'});
+  await expect(head).toHaveText('正在思考');
+  await send({activity:'tool'});
+  await expect(head).toHaveText('正在执行工具');
+  const loading={...run,events:[...run.events,{time,label:'正在加载 Skill'}]};
+  await send({execution:loading,activity:'tool'});
+  await expect(head).toHaveText('正在加载 Skill');
+  await send(null);
+  await expect(head).toHaveText('正在重新连接');
+  await send({execution:{...run,events:[...loading.events,{time,label:'正在保存会话和文件'}]}});
+  await send({execution:run,activity:'thinking'});
+  await expect(head).toHaveText('正在保存会话和文件');
+});
+
 test('执行时逐步显示真实活动，结束后在回答末尾显示总耗时，刷新可回看',async({page,request})=>{
   test.setTimeout(60000);
   await page.context().addCookies((await loginForBrowser(request)).cookies);
@@ -13,12 +56,12 @@ test('执行时逐步显示真实活动，结束后在回答末尾显示总耗�
   await expect(current).toHaveAttribute('aria-expanded','false');
   await expect(details).toHaveCount(0);
   await expect(active).not.toContainText('已用时');
-  await expect(current).toHaveText('正在计算表达式的结果',{timeout:15000});
+  await expect(current).toHaveText('正在隔离环境中运行 Python',{timeout:15000});
   const live=active.locator('.wp-live'),intro='我先计算表达式，再整理结果。';
   await expect(live).toHaveText(intro);
   await current.focus();await page.keyboard.press('Enter');
   await expect(details).toContainText('已收到请求');
-  await expect(details).toContainText('正在计算表达式的结果');
+  await expect(details).toContainText('正在隔离环境中运行 Python');
   await expect(details).toHaveCSS('border-left-width','0px');
   await expect(current).toHaveText('正在思考',{timeout:15000});
   await expect(live).toHaveText(intro);
@@ -39,7 +82,7 @@ test('执行时逐步显示真实活动，结束后在回答末尾显示总耗�
   const steps=footer.locator('li');
   const labels=await steps.allTextContents();
   let last=-1;
-  for(const event of ['思考','生成回答','调用工具 · 数值与统计计算','正在计算表达式的结果','已完成数值与统计计算','思考','生成回答','任务已完成']){
+  for(const event of ['思考','生成回答','正在隔离环境中运行 Python','已取得代码运行结果','思考','生成回答','任务已完成']){
     last=labels.findIndex((label,i)=>i>last && label.includes(event));
     expect(last,event).toBeGreaterThanOrEqual(0);
   }
@@ -59,7 +102,7 @@ test('附件状态关联实际处理的文件，运行中与结束后的步骤�
   await page.getByRole('textbox',{name:'任务要求'}).fill('CSV转Excel');
   await page.getByRole('button',{name:'发送消息'}).click();
   const active=page.locator('.wp-turn-active');
-  const current=active.getByRole('button',{name:'正在将「进度测试.csv」转换为 Excel'});
+  const current=active.getByRole('button',{name:'正在隔离环境中运行 Python，处理 1 个文件'});
   await expect(current).toBeVisible({timeout:15000});
   await expect(active.getByRole('list')).toHaveCount(0);
   await current.click();
@@ -87,7 +130,7 @@ test('思考菜单支持滑杆键盘、外部点击、切换菜单和 Escape',as
   await trigger.click();await page.getByRole('textbox',{name:'任务要求'}).click();await expect(slider).toHaveCount(0);
   await trigger.click();await slider.press('Escape');await expect(trigger).toBeFocused();
   await trigger.click();await page.getByRole('button',{name:/添加文件或 Skill/}).click();await expect(slider).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'选择工具',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'选择 Skill',exact:true})).toBeVisible();
 });
 
 for(const width of [1440,390]){

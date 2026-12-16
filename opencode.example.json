@@ -1,0 +1,46 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "model-glm-5-3-flash/glm-5.3-flash",
+  "autoupdate": false,
+  "share": "disabled",
+  "provider": {
+    "model-glm-5-3-flash": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "GLM-5.3-Flash",
+      "options": {
+        "baseURL": "http://127.0.0.1:8000/v1",
+        "apiKey": "configure-site-model-key"
+      },
+      "models": {
+        "glm-5.3-flash": {
+          "name": "GLM-5.3-Flash",
+          "limit": {
+            "context": 262144,
+            "output": 131072
+          },
+          "attachment": true,
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "variants": {
+            "low": {
+              "reasoningEffort": "low"
+            },
+            "medium": {
+              "reasoningEffort": "medium"
+            },
+            "high": {
+              "reasoningEffort": "high"
+            }
+          }
+        }
+      }
+    }
+  }
+}

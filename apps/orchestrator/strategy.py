@@ -71,8 +71,7 @@ class StrategyEngine(SpecialistExecution):
     def __init__(self, db, platform, client, requirements):
         self.db, self.platform, self.client, self.requirements = db, platform, client, requirements
         self.store = StrategyStore(db, platform)
-        self.wake = asyncio.Event()
-        self.active_id = self.active_task = None
+        self.init_queue()
         self.timeout = max(30, int(os.getenv("STRATEGY_MODEL_TIMEOUT_SECONDS", "900")))
         for row in self.store.list(kind="run", status="running"):
             if row["status"] == "running":
@@ -144,7 +143,7 @@ class StrategyEngine(SpecialistExecution):
         for row in sources:
             if row["data"]["public"]["sha256"] == card.sha256:
                 return StrategySource.model_validate(row["data"]["public"])
-        if len(sources) >= configuration()["chat"]["attachments"]:
+        if len(sources) >= configuration()["uploads"]["attachments"]:
             raise DomainError("STRATEGY_FILE_BUDGET", "该任务的资料数量已达配置上限，请新建任务", 422)
         source_id = uid()
         relative = f"source/{source_id}.docx"

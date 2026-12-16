@@ -23,7 +23,7 @@ INDEX = re.compile(r"索引|摘要|index|summary", re.I)
 
 
 def parse_project_word(raw, name):
-    if Path(name).suffix.lower() != ".docx" or not 0 < len(raw) <= configuration()["chat"]["file_bytes"]:
+    if Path(name).suffix.lower() != ".docx" or not 0 < len(raw) <= configuration()["uploads"]["file_bytes"]:
         raise DomainError("SOFTWARE_INPUT_INVALID", "请上传符合站点大小限制的详细设计方案 Word 文件。", 422)
     checked_archive(io.BytesIO(raw))
     document = Document(io.BytesIO(raw))

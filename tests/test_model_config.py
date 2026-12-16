@@ -25,6 +25,7 @@ def project_env(tmp_path, monkeypatch):
     }
     (tmp_path / ".env").write_text(json.dumps(data))
     monkeypatch.setattr(model_config, "ROOT", tmp_path)
+    monkeypatch.delenv("WORKPAL_CONFIG", raising=False)
     monkeypatch.setenv("DEMO_PROVIDER", "local-vllm")
     monkeypatch.setenv("DEMO_MODEL", "old-local-model")
     monkeypatch.setenv("DEMO_PROVIDER_CONFIG", str(tmp_path / "absent-provider.json"))
@@ -49,6 +50,7 @@ def test_project_env_overrides_stale_runtime_model_and_keeps_key_private(project
 
 def test_absent_env_retains_offline_model_settings(tmp_path, monkeypatch):
     monkeypatch.setattr(model_config, "ROOT", tmp_path)
+    monkeypatch.delenv("WORKPAL_CONFIG", raising=False)
     monkeypatch.setenv("DEMO_PROVIDER", "offline")
     monkeypatch.setenv("DEMO_MODEL", "local-model")
     assert load_project_model() is None
@@ -59,7 +61,8 @@ def test_absent_env_retains_offline_model_settings(tmp_path, monkeypatch):
     "private-test-key: malformed JSON", [], {"model": None},
     {"model": ""}, {"api_key": ""}, {"base_url": "file:///private-test-key"},
     {"context_tokens": "262144"}, {"context_tokens": True}, {"extra_body": []},
-    {"output_tokens": True}, {"output_tokens": 4096}, {"output_tokens": 524288},
+    {"output_tokens": True}, {"output_tokens": 0}, {"output_tokens": 524288},
+    {"output_tokens": None}, {"context_tokens": -1},
 ])
 def test_invalid_project_env_cannot_silently_use_local_model(project_env, invalid):
     root, data = project_env

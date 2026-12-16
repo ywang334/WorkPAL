@@ -1,12 +1,12 @@
-"""Public contracts for the departmental office workspace."""
+"""Public contracts for conversations, user files and shared resources."""
 
 from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from .common import Envelope, Model
-
 from packages.workpal import office_limit
+
+from .common import ID, Envelope, Model
 
 Short = Annotated[str, Field(min_length=1, max_length=80)]
 
@@ -30,11 +30,12 @@ class UserInfo(Model):
 
 
 class AuthInfo(Envelope):
+    modules: dict[str, bool]
     default_effort: Literal["low", "medium", "high"] = "medium"
     user: UserInfo | None
     csrf_token: str
     initialized: bool
-    limits: dict[str, int] = {"file_bytes": 52428800, "attachments": 5}
+    limits: dict[str, int]
 
 
 class PasswordChange(Model):
@@ -60,7 +61,6 @@ class SkillContent(Model):
     instructions: Annotated[str, Field(min_length=1, max_length=office_limit("skill_chars"))]
     exceptions: Annotated[str, Field(max_length=office_limit("skill_field_chars"))] = ""
     output_format: Annotated[str, Field(max_length=office_limit("skill_field_chars"))] = ""
-    tools: list[str] = []
 
 
 class AgentContent(Model):
@@ -69,8 +69,7 @@ class AgentContent(Model):
     instructions: Annotated[str, Field(max_length=office_limit("skill_chars"))] = ""
     greeting: Annotated[str, Field(max_length=office_limit("skill_field_chars"))] = ""
     examples: Annotated[list[Annotated[str, Field(max_length=office_limit("example_chars"))]], Field(max_length=office_limit("agent_examples"))] = []
-    skills: Annotated[list[SkillRef], Field(min_length=1, max_length=office_limit("agent_skills"))]
-    tools: list[str] = []
+    skills: Annotated[list[SkillRef], Field(max_length=office_limit("agent_skills"))]
 
 
 class SkillWrite(SkillContent):
@@ -81,6 +80,11 @@ class SkillWrite(SkillContent):
 class AgentWrite(AgentContent):
     visibility: Literal["private", "public"] | None = None
     publish: bool = False
+
+
+class DocumentSkill(Model):
+    name: str
+    source: str | None = None
 
 
 class ResourceInfo(Model):
@@ -95,6 +99,7 @@ class ResourceInfo(Model):
     editable: bool
     created_at: str
     category: Literal["automatic-control"] | None = None
+    document_skill: DocumentSkill | None = None
 
 
 class ResourceList(Envelope):
@@ -113,6 +118,29 @@ class FileInfo(Model):
     size: int
     created_at: str
     download_url: str
+
+
+class StorageUsage(Model):
+    used_bytes: int
+    quota_bytes: int
+    generated_bytes: int
+    uploaded_bytes: int
+    count: int
+
+
+class StoredFile(FileInfo):
+    origin: Literal["generated", "uploaded"]
+    conversation_title: str | None
+
+
+class StoragePage(Model):
+    items: list[StoredFile]
+    total: int
+    usage: StorageUsage
+
+
+class StorageDelete(Model):
+    file_ids: Annotated[list[ID], Field(min_length=1, max_length=200)]
 
 
 class ConversationCreate(Model):
@@ -144,13 +172,7 @@ class MessageSkill(SkillRef):
     title: str
 
 
-class MessageTool(Model):
-    id: str
-    title: str
-
-
-class OfficeMessage(Model):
-    tools: list[MessageTool] = []
+class ConversationMessage(Model):
     skill: MessageSkill | None = None
     id: str
     role: Literal["user", "assistant"]
@@ -160,40 +182,19 @@ class OfficeMessage(Model):
     created_at: str
 
 
-class OfficeMessages(Envelope):
-    items: list[OfficeMessage]
+class ConversationMessages(Envelope):
+    items: list[ConversationMessage]
 
 
 class MessageCreate(Model):
-    tool_ids: list[str] = []
     content: Annotated[str, Field(min_length=1)]
     effort: Literal["low", "medium", "high"] | None = None
     attachment_ids: list[str] = []
     skill: SkillRef | None = None
 
 
-class ToolRun(Model):
-    tool: str
-    arguments: dict[str, Any]
-
-
-class ToolInfo(Model):
-    id: str
-    title: str
-    description: str
-    parameters: dict[str, Any]
-    enabled: bool
-
-
-class ToolList(Envelope):
-    items: list[ToolInfo]
-
-
-class ToolState(Model):
-    enabled: bool
-
-
 class ExecutionInfo(Model):
+    storage_warning: str | None = None
     finished_at: str | None = None
     id: str
     kind: Literal["agent", "tool"]
@@ -206,6 +207,8 @@ class ExecutionInfo(Model):
     error: str | None
 
 
-class InternalOfficeCall(Model):
-    context_token: str
+class AssistantToolCall(Model):
+    session_id: Annotated[str, Field(pattern=r"^ses_[a-zA-Z0-9_-]+$", max_length=160)]
+    assistant_id: Annotated[str, Field(pattern=r"^msg_[a-zA-Z0-9_-]+$", max_length=160)]
+    call_id: Annotated[str, Field(min_length=1, max_length=512)]
     arguments: dict[str, Any]

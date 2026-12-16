@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
+from packages.workpal import configuration
+
 from .common import ID, Envelope, Model, Time
 
 STAction = Literal["comment", "test", "review", "fix"]
@@ -13,9 +15,8 @@ STText = Annotated[str, StringConstraints(min_length=1, max_length=6000)]
 STCode = Annotated[str, StringConstraints(min_length=1, max_length=30000)]
 
 
-from packages.workpal import configuration
 
-ST_LIMITS = configuration()["workflows"]
+ST_LIMITS = configuration()["engineering"]
 
 
 class STSourceFile(Model):

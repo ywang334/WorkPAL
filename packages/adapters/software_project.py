@@ -81,7 +81,7 @@ def payload_size(payload):
 def project_context_budget():
     from packages.adapters.requirements_json import document_context_budget
 
-    return min(configuration()["workflows"]["software_context_bytes"], document_context_budget())
+    return min(configuration()["engineering"]["software_context_bytes"], document_context_budget())
 
 
 def select_extras(base, items, budget, key="evidence"):

@@ -278,7 +278,7 @@ def request_size(payload, schema, instruction):
 
 
 def budget():
-    return min(configuration()["workflows"]["detail_context_bytes"], document_context_budget())
+    return min(configuration()["engineering"]["detail_context_bytes"], document_context_budget())
 
 
 def batches(items, build, schema, instruction, *, max_count):

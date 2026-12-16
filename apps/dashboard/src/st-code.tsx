@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {officeApi, type Schema} from './office-api';
+import {workpalApi, type Schema} from './workpal-api';
 import './st-code.css';
 import {STProjectView} from './st-project';
 
@@ -47,16 +47,16 @@ export function STWorkspace(){
   runId.current=selected;
 
   async function refresh(){
-    const [runs,models]=await Promise.all([officeApi<Schema['STRuns']>('/st-runs'),officeApi<Schema['AvailableModels']>('/models')]);
+    const [runs,models]=await Promise.all([workpalApi<Schema['STRuns']>('/st-runs'),workpalApi<Schema['AvailableModels']>('/models')]);
     setHistory(runs.items);setReady(models.items.some(model=>model.ready));
     setSelected(old=>old||runs.items[0]?.run_id||null);
   }
   useEffect(()=>{let alive=true;
-    const load=async()=>{try{const [runs,models]=await Promise.all([officeApi<Schema['STRuns']>('/st-runs'),officeApi<Schema['AvailableModels']>('/models')]);if(alive){setHistory(runs.items);setReady(models.items.some(m=>m.ready));setSelected(old=>old||runs.items[0]?.run_id||null)}}catch(e){if(alive)setError((e as Error).message)}};
+    const load=async()=>{try{const [runs,models]=await Promise.all([workpalApi<Schema['STRuns']>('/st-runs'),workpalApi<Schema['AvailableModels']>('/models')]);if(alive){setHistory(runs.items);setReady(models.items.some(m=>m.ready));setSelected(old=>old||runs.items[0]?.run_id||null)}}catch(e){if(alive)setError((e as Error).message)}};
     void load();const timer=setInterval(load,5000);return()=>{alive=false;clearInterval(timer)};
   },[]);
   useEffect(()=>{setRun(null);setDiff('');setTab('overview');if(!selected)return;let alive=true,finished=false;
-    const poll=async()=>{if(finished)return;try{const value=await officeApi<Run>('/st-runs/'+selected);if(alive){setRun(value);finished=!active(value.status)}}catch(e){if(alive)setError((e as Error).message)}};
+    const poll=async()=>{if(finished)return;try{const value=await workpalApi<Run>('/st-runs/'+selected);if(alive){setRun(value);finished=!active(value.status)}}catch(e){if(alive)setError((e as Error).message)}};
     void poll();const timer=setInterval(poll,1800);return()=>{alive=false;clearInterval(timer)};
   },[selected]);
   useEffect(()=>{if(tab!=='diff'||!run?.result?.fixed_code)return;let alive=true;
@@ -72,7 +72,7 @@ export function STWorkspace(){
       const accepted=folder?files.filter(f=>/\.(st|scl|txt)$/i.test(f.name)):files;
       if(!accepted.length||accepted.some(f=>!/\.(st|scl|txt|zip|rar)$/i.test(f.name)))throw new Error('请选择 .st、.scl 或 .txt 源码，也可上传 ZIP/RAR 项目');
       const data=new FormData();for(const file of accepted)data.append('files',file,file.webkitRelativePath||file.name);
-      const result=await officeApi<Schema['STProjectImport']>('/st-project/import',data);
+      const result=await workpalApi<Schema['STProjectImport']>('/st-project/import',data);
       const first=result.files[0];setProjectFiles(result.files);setFilename(first.path);setCode(first.code);
       setFileNotice(`已读取 ${result.files.length===1?first.path:result.files.length+' 个项目文件'}，可选择文件继续编辑。${folder&&accepted.length<files.length?'已忽略非 ST 源码。':''}${result.warnings.join('；')}`);
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
@@ -84,19 +84,19 @@ export function STWorkspace(){
     const serialized=JSON.stringify(body);
     if(submission.current?.body!==serialized)submission.current={body:serialized,key:crypto.randomUUID?.()??String(Date.now())};
     try{
-      const value=await officeApi<Run>('/st-runs',body,'POST',submission.current!.key);
+      const value=await workpalApi<Run>('/st-runs',body,'POST',submission.current!.key);
       submission.current=null;choose(value.run_id);setRun(value);await refresh();
     }catch(e){setError((e as Error).message)}finally{setBusy(false);setSubmitting(false)}
   }
   async function cancel(){
     if(!run)return;setBusy(true);setError('');
-    try{const value=await officeApi<Run>(`/st-runs/${run.run_id}/cancel`,{});if(runId.current===value.run_id)setRun(value);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+    try{const value=await workpalApi<Run>(`/st-runs/${run.run_id}/cancel`,{});if(runId.current===value.run_id)setRun(value);await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function retry(){
     if(!run)return;setBusy(true);setSubmitting(true);setError('');
     const body={...run.request,retry_from:run.run_id};const serialized=JSON.stringify(body);
     if(submission.current?.body!==serialized)submission.current={body:serialized,key:crypto.randomUUID?.()??String(Date.now())};
-    try{const value=await officeApi<Run>('/st-runs',body,'POST',submission.current!.key);submission.current=null;choose(value.run_id);setRun(value);await refresh()}
+    try{const value=await workpalApi<Run>('/st-runs',body,'POST',submission.current!.key);submission.current=null;choose(value.run_id);setRun(value);await refresh()}
     catch(e){setError((e as Error).message)}finally{setBusy(false);setSubmitting(false)}
   }
   const ownActive=history.some(r=>active(r.status));

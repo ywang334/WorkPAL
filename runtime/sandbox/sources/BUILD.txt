@@ -6,6 +6,16 @@ Extract both archives. In bubblewrap source directory, using GCC 9 with the Ubun
 echo '#define PACKAGE_STRING "bubblewrap 0.13.1"' > config.h
 gcc -D_GNU_SOURCE -I. -fPIE -pie -D_FORTIFY_SOURCE=2 -O2 -fstack-protector-strong -Wl,-z,relro,-z,now -o bwrap *.c /usr/lib/x86_64-linux-gnu/libcap.a
 strip bwrap
-libseccomp2 2.5.1-1ubuntu1~20.04.2 from Ubuntu Focal
-https://archive.ubuntu.com/ubuntu/pool/main/libs/libseccomp/
-Use dpkg-source -x on the .dsc file, then dpkg-buildpackage -b in the extracted directory.
+
+Node guest for Linux amd64
+Node.js 22.23.3 Linux x64 binary and LICENSE from the Node distribution.
+The locked Node dependencies, including PptxGenJS and docx, live under
+document-tools/node_modules. Their lock and integrity hashes are in
+scripts/document_runtime/package-lock.json.
+
+The documents directory contains the CPython 3.13 Linux x86_64 wheels from
+documents.lock, installed with --no-deps in addition to the base Python,
+sandbox/python and sandbox/addons locks. Run scripts/prepare_offline_ocr.py
+after installing the wheels. This uses Shapely in place of the pyclipper
+extension and configures single-thread OCR. The RapidOCR 3.10.0 model notice
+and licenses are under documents/rapidocr-3.10.0.dist-info/licenses/.

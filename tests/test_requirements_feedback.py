@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 from apps.orchestrator.config import Settings
@@ -11,7 +12,7 @@ from tests.fakes import FakeClient
 from tests.test_api import headers
 from tests.test_requirements_workflow import PREFIX, create, generate, wait
 
-SOURCE = Path("AP1000主给水系统测控资料_完整版.md")
+SOURCE = Path(os.environ.get("WORKPAL_TEST_FIXTURES", ".")) / "AP1000主给水系统测控资料_完整版.md"
 
 
 def upload(client, task, approval="unknown"):

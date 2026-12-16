@@ -26,7 +26,7 @@ BLOCKED_REQUEST_HEADERS = {
 RESPONSE_HEADERS = {
     "content-type", "cache-control", "x-content-type-options", "referrer-policy",
     "content-disposition", "set-cookie", "etag", "last-modified", "vary",
-    "accept-ranges", "content-range", "retry-after", "x-opencode-demo",
+    "accept-ranges", "content-range", "retry-after",
     "x-accel-buffering",
 }
 

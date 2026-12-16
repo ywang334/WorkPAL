@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {isTransientReadError, officeApi, type Schema} from './office-api';
+import {isTransientReadError, workpalApi, type Schema} from './workpal-api';
 import {AgentFeed, feedFromCardRun, feedFromSteps, isPaused, type FeedRun} from './pipeline-feed';
 import {
   DetailResult, HardwareResult, RequirementsResult, SoftwareResult, StrategyResult,
@@ -35,7 +35,7 @@ function projectAnchor(project: Project) {
 
 /* ---------- data ---------- */
 export async function loadPipelineProjects(): Promise<Project[]> {
-  const {items} = await officeApi<Schema['PipelineTasks']>('/pipeline/tasks');
+  const {items} = await workpalApi<Schema['PipelineTasks']>('/pipeline/tasks');
   const map = new Map<string, Project>();
   for (const t of items) {
     const p = map.get(t.name) || {name: t.name, updated: 0, tasks: {}};
@@ -65,7 +65,7 @@ function useStageRead<T>(path: string | null, revision: string, visible: boolean
     };
     const load = async () => {
       try {
-        const value = await officeApi<T>(path);
+        const value = await workpalApi<T>(path);
         if (!alive) return;
         setResult({path, value});
         setFailure(null);
@@ -170,7 +170,7 @@ function StagePanel({stage, project, onStarted, onChanged, onWriteChange, onNext
   }
   async function ensureTask(body: Record<string, unknown>) {
     if (task) return task;
-    const created = await officeApi<AnyTask>(`/${stage}/tasks`, {schema_version: '1.0', ...body});
+    const created = await workpalApi<AnyTask>(`/${stage}/tasks`, {schema_version: '1.0', ...body});
     return created;
   }
   const launched = (t: AnyTask, name: string, next: AnyRun) => {
@@ -179,7 +179,7 @@ function StagePanel({stage, project, onStarted, onChanged, onWriteChange, onNext
   };
   const command = (action: 'pause' | 'cancel' | 'recover') => act(async () => {
     if (!run) return;
-    await officeApi(`/${stage}/runs/${run.run_id}/${action}`, {schema_version: '1.0'});
+    await workpalApi(`/${stage}/runs/${run.run_id}/${action}`, {schema_version: '1.0'});
     setRevision(n => n + 1);
     onChanged();
   });
@@ -255,7 +255,7 @@ function RequirementsStart({project, task, version, info, setInfo, busy, act, en
     const upload = async (list: File[], role: 'design_source' | 'baseline_card') => {
       const form = new FormData(); list.forEach(f => form.append('files', f)); form.append('role', role);
       form.append('metadata', JSON.stringify({schema_version: '1.0', approval: 'unknown'}));
-      const value = await officeApi<Schema['CardUpload']>(`/requirements/tasks/${t.task_id}/sources`, form);
+      const value = await workpalApi<Schema['CardUpload']>(`/requirements/tasks/${t.task_id}/sources`, form);
       if (value.errors.length && !value.items.length) throw new Error(value.errors.map(e => e.name + '：' + e.text).join('；'));
       return value.items;
     };
@@ -263,7 +263,7 @@ function RequirementsStart({project, task, version, info, setInfo, busy, act, en
     const base = baselineFile ? (await upload([baselineFile], 'baseline_card'))[0] : null;
     const baseline = base ? {kind: 'uploaded_card', source_id: base.source_id, task_id: null, version_id: null}
       : revise && version ? {kind: 'generated_card', task_id: t.task_id, version_id: version.version_id, source_id: null} : null;
-    const run = await officeApi<AnyRun>(`/requirements/tasks/${t.task_id}/runs`, {schema_version: '1.0', workflow_version: 'document-v3', review_mode: 'strict',
+    const run = await workpalApi<AnyRun>(`/requirements/tasks/${t.task_id}/runs`, {schema_version: '1.0', workflow_version: 'document-v3', review_mode: 'strict',
       operation: 'generate', baseline, current_information: info, issue_ids: [], source_ids: [...kept, ...added.map(s => s.source_id)]}, 'POST', newKey());
     launched(t, projectName, run);
   });
@@ -287,7 +287,7 @@ function StrategyStart({project, task, info, setInfo, busy, act, ensureTask, lau
   const card = project?.tasks.requirements?.current_version_id;
   const submit = () => act(async () => {
     const t = await ensureTask({project: project!.name});
-    const run = await officeApi<AnyRun>(`/strategy/tasks/${t.task_id}/runs`, {schema_version: '1.0', source_id: null, card_version_id: card, information: info,
+    const run = await workpalApi<AnyRun>(`/strategy/tasks/${t.task_id}/runs`, {schema_version: '1.0', source_id: null, card_version_id: card, information: info,
       review_mode: strict ? 'strict' : 'basic', expected_version_id: task?.current_version_id || null}, 'POST', newKey());
     launched(t, project!.name, run);
   });
@@ -304,12 +304,12 @@ function HardwareStart({project, task, info, setInfo, busy, act, ensureTask, lau
   const addSupplement = (file: File, kind: 'interfaces' | 'catalog') => act(async () => {
     const t = await ensureTask({project: project!.name});
     const form = new FormData(); form.append('files', file); form.append('kind', kind);
-    const s = await officeApi<Schema['HardwareSource']>(`/hardware/tasks/${t.task_id}/sources`, form);
+    const s = await workpalApi<Schema['HardwareSource']>(`/hardware/tasks/${t.task_id}/sources`, form);
     setSupplements(old => [...old.filter(v => v.kind !== kind), s]);
   });
   const submit = () => act(async () => {
     const t = await ensureTask({project: project!.name});
-    const run = await officeApi<AnyRun>(`/hardware/tasks/${t.task_id}/runs`, {schema_version: '1.0', workflow: 'hardware-workbook-v2', source_id: null, strategy_version_id: strategy,
+    const run = await workpalApi<AnyRun>(`/hardware/tasks/${t.task_id}/runs`, {schema_version: '1.0', workflow: 'hardware-workbook-v2', source_id: null, strategy_version_id: strategy,
       supplement_ids: supplements.map(s => s.source_id), information: platform.trim() ? `控制平台：${platform.trim()}\n${info}` : info,
       spare_percent: spare === '' ? null : Number(spare), cabinet_width_mm: width === '' ? null : Number(width),
       review_mode: strict ? 'strict' : 'basic', expected_version_id: task?.current_version_id || null}, 'POST', newKey());
@@ -341,9 +341,9 @@ function DetailStart({project, task, info, setInfo, busy, act, ensureTask, launc
     setPhase('正在读取前三步成果…');
     try {
       const [req, str, hw] = await Promise.all([
-        officeApi<Schema['CardVersion']>(`/requirements/tasks/${tasks.requirements!.task_id}/versions/${tasks.requirements!.current_version_id}`),
-        officeApi<Schema['StrategyVersion']>(`/strategy/tasks/${tasks.strategy!.task_id}/versions/${tasks.strategy!.current_version_id}`),
-        officeApi<Schema['HardwareVersion']>(`/hardware/tasks/${tasks.hardware!.task_id}/versions/${tasks.hardware!.current_version_id}`)]);
+        workpalApi<Schema['CardVersion']>(`/requirements/tasks/${tasks.requirements!.task_id}/versions/${tasks.requirements!.current_version_id}`),
+        workpalApi<Schema['StrategyVersion']>(`/strategy/tasks/${tasks.strategy!.task_id}/versions/${tasks.strategy!.current_version_id}`),
+        workpalApi<Schema['HardwareVersion']>(`/hardware/tasks/${tasks.hardware!.task_id}/versions/${tasks.hardware!.current_version_id}`)]);
       const io = hw.artifacts.find(a => a.key === 'io');
       if (!io) throw new Error('硬件设计没有可用的工作簿，请先重新生成硬件设计。');
       const files: [File, string][] = [
@@ -354,10 +354,10 @@ function DetailStart({project, task, info, setInfo, busy, act, ensureTask, launc
       const ids: string[] = [];
       for (const [file, kind] of files) {
         const form = new FormData(); form.append('files', file); form.append('kind', kind);
-        ids.push((await officeApi<Schema['DetailSource']>(`/detail/tasks/${t.task_id}/sources`, form)).source_id);
+        ids.push((await workpalApi<Schema['DetailSource']>(`/detail/tasks/${t.task_id}/sources`, form)).source_id);
       }
       setPhase('');
-      const run = await officeApi<AnyRun>(`/detail/tasks/${t.task_id}/runs`, {schema_version: '1.0', source_ids: ids, information: info,
+      const run = await workpalApi<AnyRun>(`/detail/tasks/${t.task_id}/runs`, {schema_version: '1.0', source_ids: ids, information: info,
         review_mode: strict ? 'strict' : 'basic', expected_version_id: task?.current_version_id || null}, 'POST', newKey());
       launched(t, project!.name, run);
     } finally { setPhase(''); }
@@ -376,8 +376,8 @@ function SoftwareStart({project, task, info, setInfo, busy, act, ensureTask, lau
   const [dialect, setDialect] = useState<Schema['SoftwareStart']['dialect']>('generic');
   const submit = () => act(async () => {
     const t = await ensureTask({project: project!.name});
-    const source = await officeApi<Schema['SoftwareSource']>(`/software/tasks/${t.task_id}/from-detail`, {schema_version: '1.0', version_id: project!.tasks.detail!.current_version_id});
-    const run = await officeApi<AnyRun>(`/software/tasks/${t.task_id}/runs`, {schema_version: '1.0', source_ids: [source.source_id], expected_version_id: task?.current_version_id || null,
+    const source = await workpalApi<Schema['SoftwareSource']>(`/software/tasks/${t.task_id}/from-detail`, {schema_version: '1.0', version_id: project!.tasks.detail!.current_version_id});
+    const run = await workpalApi<AnyRun>(`/software/tasks/${t.task_id}/runs`, {schema_version: '1.0', source_ids: [source.source_id], expected_version_id: task?.current_version_id || null,
       information: info, dialect, auto_repair: true, generation_mode: 'project'}, 'POST', newKey());
     launched(t, project!.name, run);
   });
@@ -576,9 +576,9 @@ export function ControlPipeline() {
     try {
       if (kind === 'rename') {
         const body: Schema['PipelineProjectRename'] = {schema_version: '1.0', name: newName};
-        await officeApi(path, body, 'PATCH', actionKey.current);
+        await workpalApi(path, body, 'PATCH', actionKey.current);
       } else {
-        await officeApi(path, undefined, 'DELETE');
+        await workpalApi(path, undefined, 'DELETE');
       }
       refreshSequence.current++;
       const matches = (p: Project) => p.tasks[anchor.stage]?.task_id === anchor.taskId;

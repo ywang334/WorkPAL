@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 
 type Run=Schema['STRun'];
 export function STProjectView({run}:{run:Run}){

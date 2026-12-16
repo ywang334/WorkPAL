@@ -12,7 +12,7 @@ test('模型服务选择保存到账号，刷新和切换页面后保留，手�
   await expect(selector).toBeEnabled();
   await page.reload();
   await expect(selector).toHaveValue('api');
-  await page.getByRole('button', {name: '工具中心', exact: true}).click();
+  await page.getByRole('button', {name: 'Skill 中心', exact: true}).click();
   await expect(selector).toHaveValue('api');
   await expect(page.getByRole('status').filter({hasText:'模型可用'})).toHaveText('模型可用');
   await mkdir('../../var/verification/model-services-20261117', {recursive: true});

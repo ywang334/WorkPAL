@@ -23,7 +23,7 @@ def main():
     }
     for name, expected in cases.items():
         with tempfile.TemporaryDirectory() as directory:
-            request = dict(tool="extract_archive", arguments={},
+            request = dict(tool="_project_import", arguments={},
                            paths={"file_id": str(fixtures / name)}, output=directory)
             process = subprocess.run(
                 [sys.executable, "-m", "packages.adapters.office_worker"],

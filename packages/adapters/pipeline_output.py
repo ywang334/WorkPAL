@@ -2,8 +2,9 @@
 
 import asyncio
 import json
+import logging
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass, field
 
 import httpx
@@ -11,7 +12,9 @@ import httpx
 from packages.adapters.pipeline_preview import format_preview
 from packages.domain.core import DomainError
 
+logger = logging.getLogger(__name__)
 JSON_PREFIX_LIMIT = 64_000
+EVENT_CONNECT_SECONDS = 2.0
 
 
 @dataclass
@@ -52,7 +55,7 @@ class LiveStep:
             and part.get("type") == "text"
             and not part.get("synthetic")
             and isinstance(key, str)
-            and (key in self.parts or len(self.parts) < 4)
+            and (self.text_limit() is None or key in self.parts or len(self.parts) < 4)
             and not (seed and key in self.parts)
         ):
             text = part.get("text")
@@ -63,7 +66,8 @@ class LiveStep:
                 self.parts.setdefault(key, "")
 
     def append(self, part_id: str, delta: str):
-        remaining = self.text_limit() - len(self.parts[part_id])
+        limit = self.text_limit()
+        remaining = len(delta) if limit is None else limit - len(self.parts[part_id])
         if delta and remaining > 0:
             self.parts[part_id] += delta[:remaining]
             self.preview_dirty = True
@@ -77,13 +81,68 @@ class LiveStep:
         return self.preview
 
 
+def public_chat_text(text, secret):
+    if not secret:
+        return text
+    text = text.replace(secret, "[已隐藏执行凭证]")
+    for length in range(min(len(secret) - 1, len(text)), 0, -1):
+        if text.endswith(secret[:length]):
+            return text[:-length]
+    return text
+
+
+LOCAL_PROGRAMS = {
+    "workpal_run_python": "Python",
+    "workpal_run_javascript": "JavaScript",
+    "workpal_run_document": "文档程序",
+}
+
+TOOL_PROGRESS = {
+    "workpal_load_tools": "正在加载所需工具",
+    "workpal_read_resource": "正在读取授权资料",
+    "workpal_inspect_visual": "正在读取图像或文档页面",
+    "skill": "正在加载 Skill",
+    "bash": "正在沙箱中执行命令",
+    "read": "正在读取文件",
+    "edit": "正在修改文件",
+    "write": "正在写入文件",
+    "apply_patch": "正在应用文件修改",
+    "glob": "正在查找文件",
+    "list": "正在查看工作目录",
+    "grep": "正在检索文件内容",
+    "task": "正在执行子任务",
+    "todowrite": "正在更新任务清单",
+    "webfetch": "正在读取网页",
+    "websearch": "正在搜索网页",
+}
+
+
+def tool_progress(tool, state):
+    # Never publish tool arguments, arbitrary tool names or command output.
+    pending = state["status"] == "pending"
+    if program := LOCAL_PROGRAMS.get(tool):
+        if pending:
+            return f"正在准备运行 {program}"
+        inputs = state.get("input")
+        ids = inputs.get("file_ids") if isinstance(inputs, dict) else None
+        count = f"，处理 {len(ids)} 个文件" if isinstance(ids, list) and ids else ""
+        return f"正在隔离环境中运行 {program}{count}"
+    if pending and tool == "bash":
+        return "正在准备沙箱命令"
+    if pending and tool in ("write", "edit", "apply_patch"):
+        return "正在准备文件内容"
+    return TOOL_PROGRESS.get(tool, "正在准备调用工具" if pending else "正在执行工具")
+
+
 @dataclass
-class OfficeStep(LiveStep):
+class ChatStep(LiveStep):
     secret: str = ""
     on_progress: Callable[[str], None] | None = None
     thinking_parts: set[str] = field(default_factory=set)
-    tool_parts: set[str] = field(default_factory=set)
+    tool_parts: dict[str, str] = field(default_factory=dict)
     seen_status: set[str] = field(default_factory=set)
+    loaded_skills: set[str] = field(default_factory=set)
+    used_tools: bool = False
 
     def begin_message(self, message_id):
         # The next assistant message can spend time on tools or reasoning before it has public text.
@@ -102,24 +161,64 @@ class OfficeStep(LiveStep):
         super().part(part, seed=seed)
         if kind == "text" and not had_text and self.parts.get(key):
             self.report_text(key)
-        if kind == "reasoning" and key not in self.seen_status and not self.thinking_parts and self.on_progress:
-            self.on_progress("正在思考")
         if kind not in ("tool", "reasoning") or (seed and key in self.seen_status):
             return
-        self.seen_status.add(key)
-        # Only membership is public. Reasoning content and tool arguments never enter the feed.
         if kind == "reasoning":
             if (part.get("time") or {}).get("end") is None:
+                if key in self.seen_status:
+                    return
+                if not self.tool_parts and not self.thinking_parts and self.on_progress:
+                    self.on_progress("正在思考")
                 self.thinking_parts.add(key)
             else:
                 self.thinking_parts.discard(key)
-        elif (part.get("state") or {}).get("status") in ("pending", "running"):
-            self.tool_parts.add(key)
-        else:
-            self.tool_parts.discard(key)
+            self.seen_status.add(key)
+            return
+
+        self.used_tools = True
+        tool = part.get("tool")
+        state = part.get("state") or {}
+        status = state.get("status")
+        if status in ("pending", "running"):
+            # A reconnect can deliver a buffered start after the terminal event.
+            if key in self.seen_status and (key not in self.tool_parts or status == "pending"):
+                return
+            self.seen_status.add(key)
+            label = tool_progress(tool, state)
+            if self.tool_parts.get(key) != label:
+                self.tool_parts.pop(key, None)
+                self.tool_parts[key] = label
+                if self.on_progress:
+                    self.on_progress(label)
+            return
+        if status not in ("completed", "error"):
+            return
+        self.seen_status.add(key)
+        foreground = key == next(reversed(self.tool_parts), None)
+        active = self.tool_parts.pop(key, None)
+        if not self.on_progress:
+            return
+        result = None
+        if tool == "skill" and status == "completed":
+            from packages.adapters.assistant_profile import DOCUMENT_SKILLS
+
+            args = state.get("input")
+            name = args.get("name") if isinstance(args, dict) else None
+            if isinstance(name, str) and name in DOCUMENT_SKILLS and name not in self.loaded_skills:
+                self.loaded_skills.add(name)
+                result = "已加载文档技能 · " + name
+        elif active and tool in LOCAL_PROGRAMS:
+            result = "已取得代码运行结果" if status == "completed" else "代码执行未成功"
+        if result:
+            self.on_progress(result)
+        if foreground or (result and self.tool_parts):
+            # A tool can finish while other calls are still pending or running.
+            self.on_progress(next(reversed(self.tool_parts.values()), "正在思考"))
 
     def report_text(self, key):
-        if self.on_progress and not any(value for part_id, value in self.parts.items() if part_id != key):
+        if self.on_progress and not self.tool_parts and not any(
+            value for part_id, value in self.parts.items() if part_id != key
+        ):
             self.on_progress("正在生成回答")
 
     def append(self, part_id, delta):
@@ -129,20 +228,12 @@ class OfficeStep(LiveStep):
             self.report_text(part_id)
 
     def text_limit(self):
-        from packages.workpal import configuration
-
-        return configuration()["chat"]["stream_chars"]
+        return None
 
     def public_text(self):
         if self.preview_dirty:
             text = "".join(self.parts.values())
-            if self.secret:
-                text = text.replace(self.secret, "[已隐藏执行凭证]")
-                # A credential can span two deltas. Withhold any unfinished prefix.
-                for length in range(min(len(self.secret)-1, len(text)), 0, -1):
-                    if text.endswith(self.secret[:length]):
-                        text = text[:-length]
-                        break
+            text = public_chat_text(text, self.secret)
             if text.strip():
                 self.preview = text
             self.preview_dirty = False
@@ -152,8 +243,29 @@ class OfficeStep(LiveStep):
 class PipelineOutput:
     def __init__(self):
         self.steps: dict[str, LiveStep] = {}
+        self.connected = asyncio.Event()
 
-    async def seed(self, client, session, step):
+    async def before_prompt(self):
+        # A very short first turn can finish during the initial SSE reconnect.
+        # The stream is optional. An unavailable preview must never block a chat.
+        if not self.connected.is_set():
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self.connected.wait(), 1.5)
+
+    async def follow_compaction(self, client, info):
+        session = info.get("sessionID")
+        step = self.steps.get(session)
+        if (not isinstance(step, ChatStep) or info.get("agent") != step.role
+                or info.get("role") != "assistant" or info.get("parentID") == step.parent_id):
+            return
+        from packages.adapters.chat_sessions import belongs_to_turn
+
+        parent = step.parent_id
+        if (await belongs_to_turn(client, session, parent, info)
+                and self.steps.get(session) is step and step.parent_id == parent):
+            step.parent_id = info["parentID"]
+
+    async def seed(self, client, session, step, *, reconnect=False):
         try:
             message = await client.latest(session)
         except (httpx.HTTPError, DomainError, ValueError):
@@ -163,10 +275,11 @@ class PipelineOutput:
         info = message.get("info", {})
         if info.get("sessionID") != session:
             return
-        if not step.message_id:
+        await self.follow_compaction(client, info)
+        if reconnect or not step.message_id:
             step.message(info)
         for part in message.get("parts", []):
-            step.part(part, seed=True)
+            step.part(part, seed=not reconnect)
 
     def accept(self, event):
         kind = event.get("type")
@@ -195,17 +308,32 @@ class PipelineOutput:
     async def watch(self, client):
         while True:
             try:
-                async with client.http.stream(
-                    "GET", "/global/event", timeout=httpx.Timeout(30),
-                ) as response:
+                async with AsyncExitStack() as stack:
+                    # The local server may accept a socket before its event route
+                    # is ready. Limit the handshake independently of the SSE idle time.
+                    async with asyncio.timeout(EVENT_CONNECT_SECONDS):
+                        response = await stack.enter_async_context(
+                            client.http.stream("GET", "/global/event", timeout=httpx.Timeout(30))
+                        )
                     response.raise_for_status()
+                    self.connected.set()
+                    # The subscription is live before we read the missing prefix.
+                    # Reconcile only the active, parent-bound assistant message.
+                    await asyncio.gather(*(self.seed(client, session, step, reconnect=True)
+                                           for session, step in tuple(self.steps.items())),
+                                         return_exceptions=True)
                     async for line in response.aiter_lines():
                         if self.steps and line.startswith("data:"):
                             with suppress(ValueError, AttributeError, TypeError):
                                 event = json.loads(line[5:])
-                                self.accept(event.get("payload", event))
-            except httpx.HTTPError:
-                pass
+                                payload = event.get("payload", event)
+                                if payload.get("type") == "message.updated":
+                                    await self.follow_compaction(client, payload.get("properties", {}).get("info", {}))
+                                self.accept(payload)
+            except (httpx.HTTPError, TimeoutError) as exc:
+                logger.debug("OpenCode event connection closed (%s)", type(exc).__name__)
+            finally:
+                self.connected.clear()
             await asyncio.sleep(1)
 
     def snapshot(self, run_id):
@@ -214,9 +342,9 @@ class PipelineOutput:
             if step.run_id != run_id:
                 continue
             text = step.public_text()
-            if text or isinstance(step, OfficeStep):
+            if text or isinstance(step, ChatStep):
                 result[step.key] = text
-            if isinstance(step, OfficeStep):
+            if isinstance(step, ChatStep):
                 result["activity"] = "tool" if step.tool_parts else "thinking" if step.thinking_parts else "reply"
         return result
 

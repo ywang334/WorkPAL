@@ -168,7 +168,7 @@ async def prompt_strategy(client, session, role, payload, schema, instruction):
         response = None
         try:
             response = await client.api(
-                "POST", f"/session/{session}/message", json=body, timeout=configuration()["workflows"]["model_seconds"]
+                "POST", f"/session/{session}/message", json=body, timeout=configuration()["engineering"]["model_seconds"]
             )
         except (httpx.HTTPError, ValueError):
             pass

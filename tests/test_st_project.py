@@ -10,6 +10,7 @@ from apps.orchestrator.config import Settings
 from apps.orchestrator.main import create_app
 from packages.adapters.st_project import apply_project_edits, index_project, unit_payload
 from packages.contracts.st_code import (
+    ST_LIMITS,
     STProjectChunkResult,
     STProjectFinding,
     STSourceEdit,
@@ -46,8 +47,8 @@ def test_larger_single_and_project_limits():
         with pytest.raises(ValidationError):
             STSourceFile(path=bad,code=SOURCE)
     for request in [dict(files=[files[0],files[0]]), dict(files=files,code=SOURCE),
-                    dict(files=[STSourceFile(path=f'{i}.st',code=SOURCE) for i in range(65)]),
-                    dict(files=[STSourceFile(path=f'{i}.st',code=large) for i in range(45)])]:
+                    dict(files=[STSourceFile(path=f'{i}.st',code=SOURCE) for i in range(ST_LIMITS["st_files"]+1)]),
+                    dict(files=[STSourceFile(path=f'{i}.st',code=large) for i in range(ST_LIMITS["st_chars"]//len(large)+1)])]:
         with pytest.raises(ValidationError):
             STStart(schema_version='1.0',**request)
 

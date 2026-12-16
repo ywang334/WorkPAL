@@ -157,10 +157,6 @@
       },
       "title": "Tools",
       "type": "array"
-    },
-    "template": {
-      "title": "Template",
-      "type": "string"
     }
   },
   "required": [
@@ -168,8 +164,7 @@
     "agents",
     "skills",
     "deleted_skills",
-    "tools",
-    "template"
+    "tools"
   ],
   "title": "CatalogResponse",
   "type": "object"

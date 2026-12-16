@@ -56,44 +56,6 @@ class TriggerResponse(Envelope):
     status_url: str
 
 
-class ChatSession(Envelope):
-    session_id: ID
-    title: Annotated[str, Field(max_length=80)]
-    created_at: Time
-
-
-class ChatSessions(Envelope):
-    items: Annotated[list[ChatSession], Field(max_length=100)]
-
-
-class ChatSessionRename(Envelope):
-    title: Annotated[str, Field(min_length=1, max_length=80)]
-
-
-class ChatMessage(Model):
-    message_id: ID
-    session_id: ID
-    role: Literal["user", "assistant", "system"]
-    content: Annotated[str, Field(max_length=6000)]
-    created_at: Time
-    run_id: ID | None = None
-    status: Literal["complete", "pending", "error"] = "complete"
-
-
-class ChatMessages(Envelope):
-    items: Annotated[list[ChatMessage], Field(max_length=200)]
-
-
-class ChatRequest(Envelope):
-    message: Annotated[str, Field(min_length=1, max_length=2000)]
-    scenario_id: Annotated[str, Field(max_length=80)] = "improvable"
-
-
-class ChatTurn(Envelope):
-    user_message: ChatMessage
-    response: ChatMessage
-
-
 class Scenario(Model):
     scenario_id: str
     name: str
@@ -116,6 +78,8 @@ class AvailableModels(Envelope):
 
 
 class ModelServiceOption(Model):
+    vision: bool = True
+    inference: bool | None = None
     adjustable_effort: bool = False
     id: str
     name: str
@@ -163,18 +127,6 @@ class CatalogResponse(Envelope):
     skills: list[CatalogSkill]
     deleted_skills: list[CatalogSkill]
     tools: list[CatalogTool]
-    template: str
-
-
-class SkillRegistration(Envelope):
-    title: Annotated[str, Field(min_length=1, max_length=80)]
-    description: Annotated[str, Field(min_length=1, max_length=300)]
-    triggers: Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(min_length=1, max_length=12)]
-    instructions: Annotated[str, Field(max_length=4000)] = ""
-
-
-class SkillNamePreview(Envelope):
-    name: str
 
 
 class LiveTelemetryStatus(Envelope):
@@ -240,6 +192,7 @@ class SeriesResponse(Envelope):
 
 
 class HealthResponse(Envelope):
+    capabilities: dict[str, str]
     live: bool
     ready: bool
     degraded: bool

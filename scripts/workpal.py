@@ -21,10 +21,10 @@ def main():
     if args.command == "check-code":
         import asyncio
 
-        from packages.adapters.office_python import check_environment
-        asyncio.run(check_environment())
+        from packages.adapters.assistant_sandbox import check_native_environment
+        asyncio.run(check_native_environment())
         return
-    server, chat, workflow = cfg["server"], cfg["chat"], cfg["workflows"]
+    server, uploads, workflow = cfg["server"], cfg["uploads"], cfg["engineering"]
     os.umask(0o077)
     os.environ.update(
         PYTHONPATH=str(ROOT), PATH=str(ROOT / "runtime/ripgrep") + ":" + os.environ["PATH"],
@@ -33,8 +33,7 @@ def main():
         DEMO_ORIGIN=f"http://{server['host']}:{server['port']}", APP_PORT=str(server["port"]),
         INTERNAL_API_BASE_URL=f"http://127.0.0.1:{server['port']}/internal/v1",
         DEMO_ALLOWED_CIDRS=",".join(server["allowed_cidrs"]),
-        OFFICE_MAX_FILE_BYTES=str(chat["file_bytes"]), OFFICE_MAX_ATTACHMENTS=str(chat["attachments"]),
-        OFFICE_TASK_TIMEOUT_SECONDS=str(chat["task_seconds"]),
+        OFFICE_MAX_FILE_BYTES=str(uploads["file_bytes"]), OFFICE_MAX_ATTACHMENTS=str(uploads["attachments"]),
         DETAIL_DESIGN_CONCURRENCY=str(workflow["detail_concurrency"]),
         OPENCODE_SERVER_PASSWORD=secrets.token_urlsafe(40), MCP_SERVICE_TOKEN=secrets.token_urlsafe(40),
     )

@@ -56,7 +56,7 @@ def finite_number(value):
 
 def parse_source(content, name, kind):
     suffix = Path(name).suffix.lower()
-    if not content or len(content) > configuration()["chat"]["file_bytes"]:
+    if not content or len(content) > configuration()["uploads"]["file_bytes"]:
         raise DomainError("DETAIL_FILE_BUDGET", "资料为空或超过配置大小。", 422)
     if kind in {"card", "strategy"}:
         if suffix != ".docx":

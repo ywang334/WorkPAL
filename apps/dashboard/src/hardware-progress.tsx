@@ -1,5 +1,5 @@
 import React from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 type Run=Schema['HardwareRun'];
 const labels:Record<string,string>={pending:'等待开始',running:'正在执行',completed:'已完成',failed:'执行失败',unknown:'结果待确认',cancelled:'已取消'};
 const phases=[['plan','范围规划'],['author','并发展开'],['topology','硬件规划'],['review','审查与修订'],['export','工作簿导出']] as const;

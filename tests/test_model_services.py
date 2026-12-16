@@ -57,6 +57,7 @@ def services(tmp_path, monkeypatch):
         "legacy model is ignored when selectable services are configured"
     )
     monkeypatch.setattr(model_config, "ROOT", tmp_path)
+    monkeypatch.delenv("WORKPAL_CONFIG", raising=False)
     monkeypatch.delenv("DEMO_MODEL_SERVICES", raising=False)
     return tmp_path, data, replace(Settings.from_env(), state_dir=tmp_path / "state")
 
@@ -185,7 +186,7 @@ async def test_service_probe_uses_bounded_json_transport_without_tool_loops(serv
     client = OpenCodeClient(config)
     monkeypatch.setattr(opencode, "verify_permissions", lambda agents: None)
     client.api = AsyncMock(
-        side_effect=[{"version": "1.18.31"}, {"connected": ["model-api"]}, {"info":{}, "parts":[{"type":"text","text":"OK"}]}]
+        side_effect=[{"version": "1.18.31"}, {"connected": ["model-api"]}, {"info":{}, "parts":[{"type":"text","text":"OK"}]}, True]
     )
     client.create_session = AsyncMock(return_value="ses_probe")
     client.strategy_prompt = AsyncMock(return_value=opencode.ModelReadiness(status="ready"))
@@ -198,7 +199,8 @@ async def test_service_probe_uses_bounded_json_transport_without_tool_loops(serv
         assert paths[:2] == ["/global/health", "/provider"]
         if probe_inference:
             client.create_session.assert_awaited_once_with("readiness")
-            assert paths[2:] == ["/session/ses_probe/message"]
+            assert paths[2:] == ["/session/ses_probe/message","/session/ses_probe"]
+            assert client.api.await_args.args[0] == "DELETE"
         else:
             client.create_session.assert_not_awaited()
         client.strategy_prompt.assert_not_awaited()

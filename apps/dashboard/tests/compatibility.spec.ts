@@ -27,7 +27,8 @@ for (const missingAPIs of [false,true]) {
     await page.getByRole('textbox',{name:'任务要求'}).fill('第二轮继续');
     await page.getByRole('button',{name:'发送消息',exact:true}).click();
     await expect(page.locator('.of-message.assistant')).toHaveCount(2,{timeout:20000});
-    for(const name of ['工具中心','Skill 中心','智能体中心']){
+    await page.getByRole('button',{name:'更多',exact:true}).click();
+    for(const name of ['Skill 中心','智能体中心']){
       await page.locator('.wp-nav').getByRole('button',{name,exact:true}).click();
       await expect(page.locator('.lib-title h2')).toHaveText(name);
     }

@@ -19,6 +19,7 @@ from packages.adapters.requirements_activity import notify_progress
 from packages.domain.core import DomainError
 from tests.software_fixtures import SoftwareFakeClient
 from tests.strategy_document_fixtures import StrategyDocumentFakeClient
+from tests.workspace import sample_turn
 
 settings = Settings.from_env()
 if not settings.provider:
@@ -51,36 +52,53 @@ async def browser_lifespan(application):
                 "browser-admin", "浏览器测试管理员", "browser-test-password"
             )
 
-        run_worker = application.state.office.runner._worker
+        async def browser_sample(engine, token, tool, args):
+            from packages.adapters.pipeline_output import ChatStep
 
-        async def browser_worker(tool, arguments, *args, **kwargs):
-            if ((tool == "calculate" and arguments.get("expression") == "59*83")
-                    or (tool == "clean_table" and arguments.get("filename") == "进度测试.xlsx")):
+            eid = engine.scope(token)["execution_id"]
+            step = ChatStep(eid, "text", "assistant", "prompt", on_progress=lambda text: engine.event(eid, text))
+            step.begin_message("answer")
+            part = {"id": "local", "messageID": "answer", "type": "tool", "tool": "workpal_" + tool}
+            step.part({**part, "state": {"status": "running", "input": args}})
+            if "59*83" in args["code"] or "进度测试.xlsx" in args["code"]:
                 await asyncio.sleep(4)
-            return await run_worker(tool, arguments, *args, **kwargs)
+            result = await sample_turn(engine, token, tool, args)
+            step.part({**part, "state": {"status": "error" if "error" in result else "completed"}})
+            return result
 
-        application.state.office.runner._worker = browser_worker
-
-        async def office_chat(snapshot, history, files, token, on_session):
-            session = "ses_browser_" + history[-1]["execution_id"]
+        async def chat_turn(snapshot, message, files, token, on_session):
+            session = snapshot["_native"].get("session_id") or "ses_browser_" + message["execution_id"]
             on_session(session)
-            if history[-1]["content"] == "验证流式状态":
-                from packages.adapters.pipeline_output import OfficeStep
+            if skill := message.get("skill"):
+                selected = next(s for s in snapshot["skills"] if s["id"] == skill["id"])
+                if name := selected.get("native"):
+                    from packages.adapters.pipeline_output import ChatStep
 
-                execution = history[-1]["execution_id"]
-                engine = application.state.office
-                step = OfficeStep(execution, "text", "office", "prompt",
+                    eid = message["execution_id"]
+                    step = ChatStep(eid, "text", "assistant", "prompt",
+                                    on_progress=lambda label: application.state.chat.event(eid, label))
+                    step.begin_message("answer")
+                    step.part({"id": "skill", "messageID": "answer", "type": "tool", "tool": "skill",
+                               "state": {"status": "completed", "input": {"name": name}}})
+                else:
+                    await application.state.chat.call(token, "read_resource", {"resource": skill["id"]})
+            if message["content"] == "验证流式状态":
+                from packages.adapters.pipeline_output import ChatStep
+
+                execution = message["execution_id"]
+                engine = application.state.chat
+                step = ChatStep(execution, "text", "assistant", "prompt",
                                   on_progress=lambda label: engine.event(execution, label))
                 application.state.pipeline_output.steps[session] = step
-                step.message({"role": "assistant", "agent": "office", "parentID": "prompt", "id": "answer"})
+                step.message({"role": "assistant", "agent": "assistant", "parentID": "prompt", "id": "answer"})
                 reasoning = {"id": "r", "type": "reasoning", "messageID": "answer"}
                 step.part({**reasoning, "time": {"start": 1}})
                 await asyncio.sleep(3)
                 step.part({**reasoning, "time": {"start": 1, "end": 2}})
                 step.part({"id": "intro", "messageID": "answer", "type": "text",
                            "text": "我先计算表达式，再整理结果。"})
-                await engine.call(token, "calculate", {"expression": "59*83"})
-                step.message({"role": "assistant", "agent": "office", "parentID": "prompt", "id": "next"})
+                await browser_sample(engine, token, "run_python", {"code": "print(59*83)"})
+                step.message({"role": "assistant", "agent": "assistant", "parentID": "prompt", "id": "next"})
                 second = {"id": "reason", "type": "reasoning", "messageID": "next"}
                 step.part({**second, "time": {"start": 3}})
                 step.part({"id": "text", "messageID": "next", "type": "text", "text": ""})
@@ -90,27 +108,43 @@ async def browser_lifespan(application):
                 await asyncio.sleep(3)
                 return "公开回复已完成。"
             if snapshot["id"] == "builtin-agent-general-assistant":
-                return "测试通用助手：" + history[-1]["content"]
-            tools = snapshot["content"]["tools"]
-            if "generate_document" in tools:
-                await application.state.office.call(
-                    token,
-                    "generate_document",
-                    {
-                        "title": "浏览器测试产物",
-                        "paragraphs": [history[-1]["content"]],
-                        "filename": "测试结果.docx",
-                    },
-                )
-            elif "export_text" in tools:
-                await application.state.office.call(
-                    token,
-                    "export_text",
-                    {"content": history[-1]["content"], "filename": "测试结果.md"},
-                )
-            return "测试驱动已完成任务，产物由实际文件工具生成。"
+                # Deterministic model choices for browser tests only.
+                request = message["content"]
+                sources = message["files"]
+                ids = [f["id"] for f in sources]
+                scripts = {
+                    "把验收样例转成Excel": """
+import pdfplumber, openpyxl
+book=openpyxl.Workbook()
+book.remove(book.active)
+with pdfplumber.open(inputs[0]) as doc:
+    for i,p in enumerate(doc.pages,1):
+        for j,t in enumerate(p.extract_tables(),1):
+            sheet=book.create_sheet(f'第{i}页_表{j}')
+            for row in t: sheet.append(row)
+    print(f'{len(doc.pages)}/{len(doc.pages)} 页，未做 OCR')
+book.save('PDF转换结果.xlsx')
+""",
+                    "CSV转Excel": "import workpal; workpal.save_excel(workpal.tables(inputs[0]),'进度测试.xlsx')",
+                    "生成测试码":"import qrcode; qrcode.make('WorkPAL-测试-1024').save('样本.png')",
+                    "读取图中的二维码":"import zxingcpp,openpyxl; from PIL import Image; b=openpyxl.Workbook(); b.active.append([zxingcpp.read_barcode(Image.open(inputs[0]).convert('RGB')).text]); b.save('识别.xlsx')",
+                    "转成WebP":"from PIL import Image; Image.open(inputs[0]).save('图片.webp')",
+                    "图片转PDF":"from PIL import Image; Image.open(inputs[0]).convert('RGB').save('图片.pdf')",
+                    "JSONL整理成表格":"import pandas; pandas.read_json(inputs[0],lines=True).to_excel('表格.xlsx')",
+                }
+                if request in scripts:
+                    result = await browser_sample(application.state.chat, token, "run_python",{"code":scripts[request],"file_ids":ids})
+                    return result.get("stdout") or result.get("error") or "已完成操作。"
+                return "测试通用助手：" + request
 
-        application.state.client.office_chat = office_chat
+            if snapshot["id"].startswith("builtin-"):
+                code = f"from docx import Document; d=Document(); d.add_paragraph({message['content']!r}); d.save('测试结果.docx')"
+            else:
+                code = f"open('测试结果.md','w').write({message['content']!r})"
+            await browser_sample(application.state.chat, token, "run_python",{"code":code})
+            return "测试驱动已完成任务。"
+
+        application.state.client.chat_turn = chat_turn
         application.state.client.set_requirements_progress = (
             lambda session, callback: OpenCodeClient.set_requirements_progress(
                 application.state.client, session, callback

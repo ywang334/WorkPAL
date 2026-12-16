@@ -1,5 +1,5 @@
 import {useId, useState} from "react";
-import {elapsedLabel, executionLabels, terminal, type Execution} from "./office-api";
+import {elapsedLabel, executionLabels, terminal, type Execution} from "./workpal-api";
 import {Icon} from "./workpal-chat";
 
 function statusText(event: Execution["events"][number]) {
@@ -9,14 +9,25 @@ function statusText(event: Execution["events"][number]) {
   return label;
 }
 
+function activeSummary(run: Execution) {
+  if (run.disconnected) return "正在重新连接";
+  const latest = run.events.at(-1);
+  const label = latest && statusText(latest);
+  if (run.status === "queued") {
+    const receipt = label?.startsWith("已收到文件") ? label : "已收到请求";
+    return receipt + "，正在排队";
+  }
+  if (run.activity === "tool" && (!label || label === "正在思考")) return "正在执行工具";
+  return label || executionLabels[run.status];
+}
+
 export function ExecutionProgress({run}: {run: Execution}) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const active = !terminal.has(run.status);
-  const latest = run.events.at(-1);
   const elapsed = active ? "" : elapsedLabel(run);
   const summary = active
-    ? (latest && statusText(latest)) || executionLabels[run.status]
+    ? activeSummary(run)
     : run.status === "succeeded" && elapsed ? elapsed : [executionLabels[run.status], elapsed].filter(Boolean).join(" · ");
 
   return <>

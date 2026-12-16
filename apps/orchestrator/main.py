@@ -11,7 +11,6 @@ import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
 
 from alembic.migration import MigrationContext
 from fastapi import Depends, FastAPI, Request
@@ -22,27 +21,17 @@ from pydantic import BaseModel
 from sqlalchemy import String, select
 from starlette.exceptions import HTTPException
 
+from apps.orchestrator.capabilities import Capabilities
+from apps.orchestrator.chat_api import install_routes
+from apps.orchestrator.chat_service import ChatService
 from apps.orchestrator.config import Settings
-from apps.orchestrator.detail import DetailEngine
-from apps.orchestrator.detail_api import install_detail_routes
 from apps.orchestrator.engine import Engine, make_run
-from apps.orchestrator.hardware import HardwareEngine
-from apps.orchestrator.hardware_api import install_hardware_routes
-from apps.orchestrator.office import OfficeEngine
-from apps.orchestrator.office_api import install_routes
+from apps.orchestrator.engineering import STAGES
 from apps.orchestrator.pipeline_api import install_pipeline_routes
-from apps.orchestrator.requirements import RequirementsEngine
-from apps.orchestrator.requirements_api import install_requirements_routes
-from apps.orchestrator.software import SoftwareEngine
-from apps.orchestrator.software_api import install_software_routes
 from apps.orchestrator.st_code import STEngine, install_st_routes
-from apps.orchestrator.strategy import StrategyEngine
-from apps.orchestrator.strategy_api import install_strategy_routes
 from apps.orchestrator.tuning import TERMINAL as TUNING_TERMINAL
 from apps.orchestrator.tuning import TuningEngine, new_run
-from packages.adapters.catalog import (
-    read_catalog,
-)
+from apps.orchestrator.workflow import WorkflowRuntime
 from packages.adapters.example import ExampleEvaluator, ExampleObservationSource
 from packages.adapters.live_telemetry import LiveTelemetry
 from packages.adapters.model_selection import (
@@ -58,8 +47,6 @@ from packages.adapters.platform_store import Platform, owners
 from packages.adapters.storage import (
     SeriesStore,
     Store,
-    chat_messages,
-    chat_sessions,
     events,
     idempotency,
     runs,
@@ -69,14 +56,6 @@ from packages.adapters.storage import settings as settings_table
 from packages.contracts.api import (
     AvailableModel,
     AvailableModels,
-    CatalogResponse,
-    ChatMessage,
-    ChatMessages,
-    ChatRequest,
-    ChatSession,
-    ChatSessionRename,
-    ChatSessions,
-    ChatTurn,
     CsrfResponse,
     EmptyRequest,
     ErrorResponse,
@@ -98,6 +77,7 @@ from packages.contracts.api import (
     TriggerResponse,
 )
 from packages.contracts.common import ComponentHealth, Envelope, ErrorDetail, SourceKind, now, uid
+from packages.contracts.pipeline import PipelineStage
 from packages.contracts.tuning import TuningRun, TuningRuns, TuningStart, TuningTrace
 from packages.domain.authorization import Tokens
 from packages.domain.core import SCENARIOS, DomainError, assess, digest, metrics, quality
@@ -144,6 +124,14 @@ def create_app(
 ):
     config = config or Settings.from_env()
     config.validate()
+    modules = configuration()["modules"]
+    module_routes = {
+        "monitor": ("scenarios", "scheduler", "runs", "triggers", "control-loops", "series", "telemetry"),
+        "tuning": ("tuning-runs",),
+        "st_code": ("st-runs", "st-project"),
+        "engineering": ("pipeline", *(stage.name for stage in STAGES)),
+    }
+    disabled = {route for module, names in module_routes.items() if not modules[module] for route in names}
 
     lan_networks = tuple(
         ipaddress.ip_network(value.strip())
@@ -169,13 +157,13 @@ def create_app(
         app.state.pipeline_output = client.pipeline_output = PipelineOutput()
         profile = client.for_profile if isinstance(client, OpenCodeClient) else lambda name: client
         tokens = Tokens()
-        live = None if source_factory else LiveTelemetry(config.state_dir)
-        source = source_factory(series) if source_factory else ExampleObservationSource(series, live)
+        live = None if source_factory or not modules["monitor"] else LiveTelemetry(config.state_dir)
+        source = (source_factory(series) if source_factory else ExampleObservationSource(series, live)) if modules["monitor"] else None
         evaluator = (
             evaluator_factory(db, series) if evaluator_factory else ExampleEvaluator(db, series)
-        )
-        engine = Engine(db, series, source, evaluator, profile("control"), tokens, config, monitor_only=True)
-        tuning = TuningEngine(db, profile("control"), tokens, config.catalog_root)
+        ) if modules["monitor"] else None
+        engine = Engine(db, series, source, evaluator, profile("control"), tokens, config, monitor_only=True) if modules["monitor"] else None
+        tuning = TuningEngine(db, profile("control"), tokens, config.catalog_root) if modules["tuning"] else None
         app.state.db, app.state.series, app.state.client = db, series, client
         app.state.engine, app.state.tokens = engine, tokens
         app.state.tuning = tuning
@@ -183,19 +171,15 @@ def create_app(
         app.state.platform = Platform(db, config.catalog_root)
         if app.state.platform.initialized():
             app.state.platform.import_legacy(app.state.platform.admin_id())
-        app.state.reception = profile("control")
-        app.state.office = OfficeEngine(app.state.platform, profile("office"))
-        app.state.st_code = STEngine(db, profile("st-code"), config.model or "unconfigured")
-        app.state.requirements = RequirementsEngine(db, app.state.platform, profile("requirements"))
-        app.state.strategy = StrategyEngine(db, app.state.platform, profile("strategy"), app.state.requirements)
-        app.state.hardware = HardwareEngine(db, app.state.platform, profile("hardware"), app.state.strategy)
-        app.state.detail = DetailEngine(db, app.state.platform, profile("detail"))
-        app.state.software = SoftwareEngine(db, app.state.platform, profile("software"))
-        app.state.platform_service_token = config.service_token
+        app.state.chat = ChatService(app.state.platform, client, isolate=isinstance(client, OpenCodeClient))
+        app.state.capabilities = Capabilities(app.state.chat)
+        app.state.st_code = STEngine(db, profile("st-code"), config.model or "unconfigured") if modules["st_code"] else None
+        app.state.workflow = WorkflowRuntime(STAGES if modules["engineering"] else (), db, app.state.platform, profile)
+        for name, stage in app.state.workflow.engines.items():
+            setattr(app.state, name, stage)  # Keep existing stage APIs and checkpoint lookups.
         app.state.auth_rate = {}
         app.state.csrf_secret = secrets.token_bytes(32)
         app.state.rate = {}
-        app.state.chat_locks = {}
 
         async def supervise():
             while True:
@@ -207,15 +191,17 @@ def create_app(
                     logger.exception("worker failure; task persisted")
                     await asyncio.sleep(1)
 
-        async def probe():
-            while True:
-                references = [model_reference(service) for service in config.model_services] or [None]
-                ready = True
-                for reference in sorted(references, key=lambda r: bool(r and r["id"] != config.default_model_service)):
-                    with use_model(reference):
+        async def probe(reference):
+            # An unhealthy provider must never block an independent provider or
+            # increase the frequency of inference probes against healthy ones.
+            with use_model(reference):
+                while True:
+                    try:
                         await client.probe()
-                        ready = ready and client.ready
-                await asyncio.sleep(configuration()["server"]["probe_interval_seconds"] if ready else 5)
+                    except Exception:
+                        logger.exception("OpenCode readiness check failed")
+                        client.ready = False
+                    await asyncio.sleep(configuration()["server"]["probe_interval_seconds"] if client.ready else 5)
 
         async def scheduler():
             # Current slot only: no replay of ticks missed while stopped.
@@ -238,23 +224,28 @@ def create_app(
                         if exc.code != "SCENARIO_BUSY":
                             logger.warning("scheduler: %s", exc.code)
 
-        tasks = [asyncio.create_task(probe())]
+        references = [model_reference(service) for service in config.model_services] or [None]
+        tasks = [asyncio.create_task(probe(reference)) for reference in references]
         if isinstance(client, OpenCodeClient):
             tasks.append(asyncio.create_task(client.pipeline_output.watch(client)))
+            tasks.append(asyncio.create_task(app.state.capabilities.check_tools()))
         if worker_enabled:
-            tasks.extend([asyncio.create_task(supervise()), asyncio.create_task(scheduler()), asyncio.create_task(tuning.serve()), asyncio.create_task(app.state.office.serve()), asyncio.create_task(app.state.st_code.serve())])
-            tasks.append(asyncio.create_task(app.state.requirements.serve()))
-            tasks.append(asyncio.create_task(app.state.strategy.serve()))
-            tasks.append(asyncio.create_task(app.state.hardware.serve()))
-            tasks.append(asyncio.create_task(app.state.detail.serve()))
-            tasks.append(asyncio.create_task(app.state.software.serve()))
+            tasks.append(asyncio.create_task(app.state.chat.serve()))
+            if engine:
+                tasks.extend((asyncio.create_task(supervise()), asyncio.create_task(scheduler())))
+            if tuning:
+                tasks.append(asyncio.create_task(tuning.serve()))
+            if app.state.st_code:
+                tasks.append(asyncio.create_task(app.state.st_code.serve()))
+            tasks.extend(app.state.workflow.start())
         try:
             yield
         finally:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-            await evaluator.close()
+            if evaluator:
+                await evaluator.close()
             await client.close()
             db.close()
 
@@ -307,13 +298,14 @@ def create_app(
     @app.middleware("http")
     async def request_limits(request, call_next):
         peer = request.client.host if request.client else ""
+        if request.url.path.startswith("/api/v1/") and request.url.path.split("/")[3] in disabled:
+            return error_response("MODULE_DISABLED", "该模块未启用", 404)
         if request.url.path.startswith("/api/v1/") and not lan_peer_allowed(peer):
             return error_response("UNAUTHENTICATED", "客户端不在允许访问的网段内", 401)
         if request.url.path.startswith("/internal/") and peer not in loopback_peers:
             response = error_response("FORBIDDEN", "内部接口只允许本机访问", 403)
-            response.headers["X-OpenCode-Demo"] = "lan-fix-20261014"
             return response
-        requirements_path = request.url.path.startswith(("/api/v1/requirements/", "/api/v1/strategy/", "/api/v1/hardware/", "/api/v1/detail/", "/api/v1/software/"))
+        requirements_path = request.url.path.startswith(tuple(f"/api/v1/{stage.name}/" for stage in STAGES))
         requirements_upload = requirements_path and request.url.path.endswith("/sources") and request.method == "POST"
         upload = (request.url.path in {"/api/v1/files", "/api/v1/st-project/import"} and request.method == "POST") or requirements_upload
         limit = request_body_limit(request.url.path, request.method)
@@ -342,7 +334,6 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
-        response.headers["X-OpenCode-Demo"] = "lan-fix-20261014"
         if "lancheck" in request.query_params:
             logger.warning(
                 "LAN_CHECK peer=%r host=%r ua=%r status=%s",
@@ -397,7 +388,7 @@ def create_app(
 
     @app.get("/api/v1/pipeline/{stage}/runs/{run_id}/output", response_class=StreamingResponse)
     async def pipeline_output(
-        stage: Literal["requirements", "strategy", "hardware", "detail", "software"],
+        stage: PipelineStage,
         run_id: str,
         user=Depends(identity),
     ):
@@ -479,11 +470,6 @@ def create_app(
     async def csrf_token(request: Request, user=Depends(identity)):
         return CsrfResponse(schema_version="1.0", token=app.state.platform.session(request.cookies.get("office_session"))[1])
 
-    @app.get("/api/v1/catalog", response_model=CatalogResponse)
-    async def catalog(user=Depends(identity)):
-        catalog = read_catalog(config.catalog_root)
-        return catalog.model_copy(update={"skills": [s for s in catalog.skills if not s.deletable], "deleted_skills": []})
-
     @app.get("/api/v1/models", response_model=AvailableModels)
     async def available_models(user=Depends(identity)):
         selected = selected_settings(config)
@@ -500,6 +486,8 @@ def create_app(
             with use_model(model_reference(service)):
                 items.append(dict(id=service.id, name=service.name, mode=service.mode,
                                   model=service.connection.model, ready=app.state.client.ready,
+                                  inference=getattr(app.state.client, "inference", {}).get((service.connection.provider,service.connection.model)),
+                                  vision=service.connection.vision,
                                   adjustable_effort=all(k in service.connection.effort_variants() for k in ("low","medium","high"))))
         if not items and config.model:
             items.append(dict(id="default", name=config.model, mode="local", model=config.model,
@@ -640,231 +628,6 @@ def create_app(
         if value.get("session_id") and value.get("status") == "AGENT_RUNNING":
             await app.state.tuning.client.abort(value["session_id"])
         return TuningRun.model_validate_json(json.dumps(value))
-
-    def owned_session(session_id, user, conn):
-        row = (
-            conn.execute(
-                select(chat_sessions).where(
-                    chat_sessions.c.id == session_id, chat_sessions.c.user_id == user
-                )
-            )
-            .mappings()
-            .first()
-        )
-        if not row:
-            raise DomainError("NOT_FOUND", "会话不存在", 404)
-        return row
-
-    def chat_message(row):
-        return ChatMessage(
-            message_id=row["id"],
-            session_id=row["session_id"],
-            role=row["role"],
-            content=row["content"],
-            created_at=row["created_at"],
-            run_id=row["run_id"],
-            status=row["status"],
-        )
-
-    @app.post("/api/v1/chat/sessions", response_model=ChatSession, status_code=201)
-    async def new_chat(body: EmptyRequest, auth=Depends(writer)):
-        user, key = auth
-
-        def create(conn):
-            session = ChatSession(
-                schema_version="1.0", session_id=uid(), title="新对话", created_at=now()
-            )
-            conn.execute(
-                chat_sessions.insert().values(
-                    id=session.session_id,
-                    user_id=user,
-                    title=session.title,
-                    created_at=session.created_at,
-                )
-            )
-            return session
-
-        return write_idempotent(app.state.db, user, "chat/sessions", key, body, create)
-
-    @app.get("/api/v1/chat/sessions", response_model=ChatSessions)
-    async def list_chat(user=Depends(identity)):
-        with app.state.db.engine.connect() as conn:
-            rows = (
-                conn.execute(
-                    select(chat_sessions)
-                    .where(chat_sessions.c.user_id == user)
-                    .order_by(chat_sessions.c.created_at.desc())
-                    .limit(100)
-                )
-                .mappings()
-                .all()
-            )
-        return ChatSessions(
-            schema_version="1.0",
-            items=[
-                ChatSession(
-                    schema_version="1.0",
-                    session_id=r["id"],
-                    title=r["title"],
-                    created_at=r["created_at"],
-                )
-                for r in rows
-            ],
-        )
-
-    @app.patch("/api/v1/chat/sessions/{session_id}", response_model=ChatSession)
-    async def rename_chat(session_id: str, body: ChatSessionRename, auth=Depends(writer)):
-        user, _ = auth
-        title = body.title.strip()
-        if not title:
-            raise DomainError("VALIDATION_ERROR", "会话名称不能为空", 422)
-        lock = app.state.chat_locks.setdefault(session_id, asyncio.Lock())
-        async with lock:
-            with app.state.db.engine.begin() as conn:
-                session = owned_session(session_id, user, conn)
-                conn.execute(chat_sessions.update().where(chat_sessions.c.id == session_id).values(title=title))
-        return ChatSession(schema_version="1.0", session_id=session_id, title=title, created_at=session["created_at"])
-
-    @app.delete("/api/v1/chat/sessions/{session_id}", response_model=ChatSession)
-    async def delete_chat(session_id: str, auth=Depends(writer)):
-        user, _ = auth
-        lock = app.state.chat_locks.setdefault(session_id, asyncio.Lock())
-        async with lock:
-            with app.state.db.engine.begin() as conn:
-                session = owned_session(session_id, user, conn)
-                conn.execute(chat_messages.delete().where(chat_messages.c.session_id == session_id))
-                conn.execute(chat_sessions.delete().where(chat_sessions.c.id == session_id))
-        app.state.chat_locks.pop(session_id, None)
-        return ChatSession(schema_version="1.0", session_id=session_id, title=session["title"], created_at=session["created_at"])
-
-    @app.get("/api/v1/chat/sessions/{session_id}/messages", response_model=ChatMessages)
-    async def list_chat_messages(session_id: str, user=Depends(identity)):
-        with app.state.db.engine.connect() as conn:
-            owned_session(session_id, user, conn)
-            rows = (
-                conn.execute(
-                    select(chat_messages)
-                    .where(chat_messages.c.session_id == session_id)
-                    .order_by(chat_messages.c.created_at.desc(), chat_messages.c.id.desc())
-                    .limit(200)
-                )
-                .mappings()
-                .all()
-            )
-        return ChatMessages(schema_version="1.0", items=[chat_message(r) for r in reversed(rows)])
-
-    @app.post("/api/v1/chat/sessions/{session_id}/messages", response_model=ChatTurn)
-    async def send_chat(session_id: str, body: ChatRequest, auth=Depends(writer)):
-        user, key = auth
-        content = body.message.strip()
-        if not content:
-            raise DomainError("VALIDATION_ERROR", "消息不能为空", 422)
-        lock = app.state.chat_locks.setdefault(session_id, asyncio.Lock())
-        async with lock:
-            with app.state.db.engine.begin() as conn:
-                session = owned_session(session_id, user, conn)
-                previous = (
-                    conn.execute(
-                        select(chat_messages)
-                        .where(chat_messages.c.session_id == session_id)
-                        .order_by(chat_messages.c.created_at, chat_messages.c.id)
-                    )
-                    .mappings()
-                    .all()
-                )
-                same = next(
-                    (r for r in previous if r["role"] == "user" and r["request_key"] == key), None
-                )
-                if same:
-                    if same["request_hash"] != digest(body):
-                        raise DomainError("IDEMPOTENCY_CONFLICT")
-                    answer = next(
-                        (r for r in previous if r["request_key"] == key and r["role"] != "user"),
-                        None,
-                    )
-                    if not answer:
-                        raise DomainError("CHAT_PENDING", "此条消息仍在处理", 409)
-                    return ChatTurn(
-                        schema_version="1.0",
-                        user_message=chat_message(same),
-                        response=chat_message(answer),
-                    )
-                check = requests_check(content)
-                run_id = None
-                if check:
-                    response = trigger(conn, body.scenario_id, user)
-                    run_id = response.run_id
-                stamp = now()
-                sent = {
-                    "id": uid(),
-                    "session_id": session_id,
-                    "role": "user",
-                    "content": content,
-                    "created_at": stamp,
-                    "run_id": None,
-                    "request_key": key,
-                    "request_hash": digest(body),
-                    "status": "complete",
-                }
-                conn.execute(chat_messages.insert().values(**sent))
-                if session["title"] == "新对话":
-                    conn.execute(
-                        chat_sessions.update()
-                        .where(chat_sessions.c.id == session_id)
-                        .values(title=content.replace("\n", " ")[:40])
-                    )
-            if check:
-                app.state.engine.wake.set()
-                answer_text = "已发起检查。Monitor 正在读取示例数据；后续状态和建议会显示在下方。"
-                role, status = "system", "complete"
-            else:
-                try:
-                    latest_run_id = next(
-                        (r["run_id"] for r in reversed(previous) if r["run_id"]), None
-                    )
-                    run_context = None
-                    if latest_run_id:
-                        latest_run = public(app.state.db.get(latest_run_id))
-                        run_context = {
-                            "run_id": latest_run.run_id,
-                            "status": latest_run.status,
-                            "actual_pid": latest_run.actual_pid.pid.model_dump()
-                            if latest_run.actual_pid
-                            else None,
-                            "recommended_pid": latest_run.best_pid.model_dump()
-                            if latest_run.best_pid
-                            else None,
-                            "monitor_assessment": latest_run.monitor_output.assessment
-                            if latest_run.monitor_output
-                            else None,
-                            "monitor_reason": latest_run.monitor_output.reason
-                            if latest_run.monitor_output
-                            else None,
-                        }
-                    answer_text = await app.state.reception.chat(previous[-12:], content, run_context)
-                    role, status = "assistant", "complete"
-                except Exception as exc:
-                    logger.warning("reception reply failed: %s", type(exc).__name__)
-                    answer_text = "模型回复失败。请确认服务就绪后重新发送消息。"
-                    role, status = "system", "error"
-            answered = {
-                "id": uid(),
-                "session_id": session_id,
-                "role": role,
-                "content": answer_text,
-                "created_at": now(),
-                "run_id": run_id,
-                "request_key": key,
-                "request_hash": None,
-                "status": status,
-            }
-            with app.state.db.engine.begin() as conn:
-                conn.execute(chat_messages.insert().values(**answered))
-            return ChatTurn(
-                schema_version="1.0",
-                user_message=chat_message(sent),
-                response=chat_message(answered),
-            )
 
     @app.get("/api/v1/runs/{run_id}", response_model=RunDetail)
     async def detail(run_id: str, user=Depends(identity)):
@@ -1103,13 +866,20 @@ def create_app(
             db_ready = False
             disk_ready = False
         client = app.state.client
-        source_health = await app.state.engine.source.health()
-        ready = client.ready and db_ready and disk_ready and source_health.ready
+        optional = []
+        if modules["monitor"]:
+            try:
+                async with asyncio.timeout(2):
+                    optional.append(await app.state.engine.source.health())
+            except Exception:
+                optional.append(ComponentHealth(name="observation", ready=False, version=None, error_code="OBSERVATION_UNAVAILABLE"))
+        ready = client.ready and db_ready and disk_ready
         return HealthResponse(
             schema_version="1.0",
             live=True,
+            capabilities=app.state.capabilities.status(),
             ready=ready,
-            degraded=not ready,
+            degraded=not ready or any(not component.ready for component in optional),
             components=[
                 ComponentHealth(
                     name="database",
@@ -1129,7 +899,7 @@ def create_app(
                     version=client.version,
                     error_code=client.error_code,
                 ),
-                source_health,
+                *optional,
             ],
         )
 
@@ -1202,12 +972,8 @@ def create_app(
     install_routes(app, identity, writer, write_idempotent, lan_peer_allowed)
     install_pipeline_routes(app, identity, writer, write_idempotent)
     install_st_routes(app, identity, writer, write_idempotent)
-    install_requirements_routes(app, identity, writer, write_idempotent)
-    install_strategy_routes(app, identity, writer, write_idempotent)
-    install_hardware_routes(app, identity, writer, write_idempotent)
-    install_detail_routes(app, identity, writer, write_idempotent)
-    install_software_routes(app, identity, writer, write_idempotent)
-
+    for stage in STAGES:
+        stage.routes(app, identity, writer, write_idempotent)
     return app
 
 

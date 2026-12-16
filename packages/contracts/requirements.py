@@ -6,6 +6,7 @@ from pydantic import Field, model_validator
 
 from packages.contracts.common import ID, Envelope, Model, now
 from packages.contracts.requirements_document import RequirementDocument
+from packages.workpal import configuration
 
 EvidenceStatus = Literal[
     "direct", "derived", "estimate", "reference_only", "source_gap", "conflict"
@@ -22,9 +23,8 @@ Role = Literal[
     "requirements-auditor",
 ]
 Short = Annotated[str, Field(max_length=2000)]
-from packages.workpal import configuration
 
-MAX_ANALYSIS_CHARACTERS = configuration()["workflows"]["analysis_characters"]
+MAX_ANALYSIS_CHARACTERS = configuration()["engineering"]["analysis_characters"]
 
 
 class CardBaseline(Model):

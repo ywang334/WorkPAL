@@ -38,10 +38,6 @@ class FakeClient:
         await asyncio.sleep(self.delay)
         return generated(schema, payload)
 
-    async def chat(self, history, message, run_context=None):
-        self.calls.append(("reception", message))
-        return "Fake reception: " + message
-
     async def create_session(self, title):
         key = "ses_" + str(len(self.sessions))
         self.sessions[key] = None

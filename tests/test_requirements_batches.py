@@ -14,11 +14,13 @@ from packages.adapters.requirements_transport import flat_schema
 from packages.contracts.common import uid
 from packages.contracts.requirements import CardAuditStage
 from packages.domain.core import DomainError
+from packages.workpal import configuration
 from tests.auth_helpers import AuthenticatedClient as TestClient
 from tests.fakes import FakeClient
 from tests.test_api import headers
 from tests.test_requirements_workflow import PREFIX, create, generate
 
+INPUT_CHARS = configuration()["engineering"]["analysis_characters"]
 
 class BudgetedFake(FakeClient):
     def __init__(self):
@@ -50,7 +52,8 @@ def upload(client, task, text):
     return response.json()["items"][0]["source_id"]
 
 
-def test_long_document_all_rounds_keep_all_evidence_and_recover_original_batch(tmp_path):
+def test_long_document_all_rounds_keep_all_evidence_and_recover_original_batch(tmp_path,monkeypatch):
+    monkeypatch.setattr("apps.orchestrator.requirements.REQUIREMENTS_CONTEXT_BYTES",64000)
     fake = BudgetedFake()
     with TestClient(create_app(
         Settings(state_dir=tmp_path), client_factory=lambda _: fake, worker_enabled=False
@@ -100,13 +103,13 @@ def test_long_document_all_rounds_keep_all_evidence_and_recover_original_batch(t
         assert client.get(version["artifact"]["download_url"]).status_code == 200
 
 
-@pytest.mark.parametrize("characters,expected_status", [(100000, 202), (100001, 422)])
+@pytest.mark.parametrize("characters,expected_status", [(INPUT_CHARS, 202), (INPUT_CHARS + 1, 422)])
 def test_total_character_boundary_and_api_limits(tmp_path, characters, expected_status):
     with TestClient(create_app(
         Settings(state_dir=tmp_path), client_factory=FakeClient, worker_enabled=False
     )) as client:
         task = create(client)
-        assert client.get(PREFIX + f"/tasks/{task}").json()["analysis_characters_limit"] == 100000
+        assert client.get(PREFIX + f"/tasks/{task}").json()["analysis_characters_limit"] == INPUT_CHARS
         source = upload(client, task, "控" * characters)
         response = client.post(
             PREFIX + f"/tasks/{task}/runs",
@@ -116,7 +119,7 @@ def test_total_character_boundary_and_api_limits(tmp_path, characters, expected_
         assert response.status_code == expected_status, response.text
         if expected_status == 422:
             assert response.json()["error"]["code"] == "CONTEXT_BUDGET"
-            assert "100,000" in response.json()["error"]["message"]
+            assert f"{INPUT_CHARS:,}" in response.json()["error"]["message"]
 
 
 def test_new_entity_ids_are_distinct_for_each_evidence_batch():

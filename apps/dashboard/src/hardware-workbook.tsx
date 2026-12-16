@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 
 type Workbook=Schema['HardwareWorkbook'];
 type Row=Record<string,unknown>;

@@ -7,6 +7,7 @@ import json
 import httpx
 
 from apps.orchestrator.requirements import checksum
+from apps.orchestrator.workflow import QueuedWorkflow
 from packages.adapters.opencode import PREFLIGHT_RETRY_DELAYS, OpenCodePreflightError
 from packages.adapters.pipeline_output import observe_output
 from packages.adapters.validation_repair import (
@@ -32,7 +33,7 @@ ACTIVITY = {
 }
 
 
-class SpecialistExecution:
+class SpecialistExecution(QueuedWorkflow):
     execution_protocol = "strategy-v1"
     execution_prefix = "strategy"
 
@@ -489,26 +490,3 @@ class SpecialistExecution:
             error=PAUSED_MESSAGE,
             event=("执行已暂停", "已完成的结果已保存，继续执行时从暂停处接着进行。"),
         )
-
-    async def serve(self):
-        while True:
-            self.wake.clear()
-            queued = sorted(
-                self.store.list(kind="run", status="queued"),
-                key=lambda r: r["data"]["public"]["created_at"],
-            )
-            if queued:
-                self.active_id = queued[0]["id"]
-                self.active_task = asyncio.create_task(self.process(self.active_id))
-                try:
-                    await self.active_task
-                except asyncio.CancelledError:
-                    if asyncio.current_task().cancelling():
-                        raise
-                finally:
-                    self.active_id = self.active_task = None
-            else:
-                try:
-                    await asyncio.wait_for(self.wake.wait(), 2)
-                except TimeoutError:
-                    pass

@@ -1,6 +1,6 @@
 import {RequirementsDocument} from './requirements-document';
 import React, {useEffect, useRef, useState} from 'react';
-import {officeApi, type Schema} from './office-api';
+import {workpalApi, type Schema} from './workpal-api';
 import './requirements.css';
 import {RequirementsRun} from './requirements-run';
 import {RequirementsFeedback} from './requirements-feedback';
@@ -43,7 +43,7 @@ export function RequirementsWorkspace({onStrategy}:{onStrategy?:(versionId:strin
   const reusable=baseline?.kind==='generated_card'&&!information.trim()&&!focusIds.length&&!sources.some(source=>source.role==='design_source'&&!source.detached);
 
   async function refresh(){
-    const [t,c,m]=await Promise.all([officeApi<Schema['CardTasks']>(prefix+'/tasks'),officeApi<Schema['CardChoices']>(prefix+'/cards'),officeApi<Schema['AvailableModels']>('/models')]);
+    const [t,c,m]=await Promise.all([workpalApi<Schema['CardTasks']>(prefix+'/tasks'),workpalApi<Schema['CardChoices']>(prefix+'/cards'),workpalApi<Schema['AvailableModels']>('/models')]);
     setTasks(t.items);setCards(c.items);setReady(m.items.some(x=>x.ready));
   }
   useEffect(()=>{void refresh().catch(e=>setError(e.message));const timer=setInterval(()=>void refresh().catch(()=>{}),5000);return()=>clearInterval(timer)},[]);
@@ -55,13 +55,13 @@ export function RequirementsWorkspace({onStrategy}:{onStrategy?:(versionId:strin
       loading=true;
       try{
         if(!currentRunId){
-          const [t,v]=await Promise.all([officeApi<Task>(prefix+'/tasks/'+selected),officeApi<Schema['CardVersions']>(prefix+'/tasks/'+selected+'/versions')]);
+          const [t,v]=await Promise.all([workpalApi<Task>(prefix+'/tasks/'+selected),workpalApi<Schema['CardVersions']>(prefix+'/tasks/'+selected+'/versions')]);
           currentRunId=t.current_run_id||null;
           if(alive){setTask(t);setVersions(v.items);loadedVersion=v.items[0]?.version_id||null}
         }
-        const r=currentRunId?await officeApi<Run>(prefix+'/runs/'+currentRunId):null;
+        const r=currentRunId?await workpalApi<Run>(prefix+'/runs/'+currentRunId):null;
         if(r?.version_id&&r.version_id!==loadedVersion){
-          const [t,v]=await Promise.all([officeApi<Task>(prefix+'/tasks/'+selected),officeApi<Schema['CardVersions']>(prefix+'/tasks/'+selected+'/versions')]);
+          const [t,v]=await Promise.all([workpalApi<Task>(prefix+'/tasks/'+selected),workpalApi<Schema['CardVersions']>(prefix+'/tasks/'+selected+'/versions')]);
           if(alive){setTask(t);setVersions(v.items);loadedVersion=r.version_id}
         }
         if(alive){setRun(r);setConnected(true)}
@@ -97,7 +97,7 @@ export function RequirementsWorkspace({onStrategy}:{onStrategy?:(versionId:strin
   async function ensureDraft(){
     if(draftId)return draftId;
     if(!project.trim())throw new Error('请先填写项目名称。');
-    const t=await officeApi<Task>(prefix+'/tasks',{schema_version:'1.0',module_name:project.trim(),project:project.trim()});
+    const t=await workpalApi<Task>(prefix+'/tasks',{schema_version:'1.0',module_name:project.trim(),project:project.trim()});
     setDraftId(t.task_id);return t.task_id;
   }
   async function upload(files:File[],kind:'design_source'|'baseline_card'){
@@ -105,7 +105,7 @@ export function RequirementsWorkspace({onStrategy}:{onStrategy?:(versionId:strin
     try{
       const id=await ensureDraft();const data=new FormData();files.forEach(file=>data.append('files',file));data.append('role',kind);
       data.append('metadata',JSON.stringify({schema_version:'1.0',approval:'unknown'}));
-      const value=await officeApi<Schema['CardUpload']>(`${prefix}/tasks/${id}/sources`,data);
+      const value=await workpalApi<Schema['CardUpload']>(`${prefix}/tasks/${id}/sources`,data);
       if(kind==='baseline_card'&&value.items[0]){setBaseline({kind:'uploaded_card',source_id:value.items[0].source_id,task_id:null,version_id:null});setBaselineName(value.items[0].name);setFocusIds([])}
       setSources(old=>[...old.filter(s=>!value.items.some(n=>n.source_id===s.source_id)),...value.items]);
       if(value.errors.length)setError(value.errors.map(e=>e.name+'：'+e.text).join('；'));
@@ -119,10 +119,10 @@ export function RequirementsWorkspace({onStrategy}:{onStrategy?:(versionId:strin
       const body={schema_version:'1.0',workflow_version:'document-v3',review_mode:'strict',operation:'generate',baseline,current_information:information,issue_ids:baseline?focusIds:[],source_ids:sources.filter(s=>s.role==='design_source'&&!s.detached).map(s=>s.source_id)};
       const serialized=JSON.stringify({body,project});
       if(submission.current?.body!==serialized){
-        await officeApi<Task>(`${prefix}/tasks/${id}`,{schema_version:'1.0',module_name:project.trim(),project:project.trim()},'PATCH');
+        await workpalApi<Task>(`${prefix}/tasks/${id}`,{schema_version:'1.0',module_name:project.trim(),project:project.trim()},'PATCH');
         submission.current={body:serialized,key:crypto.randomUUID?.()||String(Date.now())};
       }
-      const value=await officeApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);
+      const value=await workpalApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);
       submission.current=null;choose(id);setRun(value);await refresh();
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
@@ -131,14 +131,14 @@ export function RequirementsWorkspace({onStrategy}:{onStrategy?:(versionId:strin
     if(action==='recover'){setRecovering(true);setNotice('正在提交恢复请求…');if(run)recoveryAttempt.current={runId:run.run_id,updatedAt:run.updated_at}}
     try{
       if(action==='recover'||action==='cancel'){
-        if(!run)return;const value=await officeApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'});if(selectedRef.current===value.task_id){setRun(value);if(action==='recover')setNotice('恢复请求已提交，继续处理原执行，已完成的分析会保留。')}
+        if(!run)return;const value=await workpalApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'});if(selectedRef.current===value.task_id){setRun(value);if(action==='recover')setNotice('恢复请求已提交，继续处理原执行，已完成的分析会保留。')}
       }else if(detailVersion){
-        if(action==='audit')setRun(await officeApi<Run>(`${prefix}/tasks/${selected}/runs`,{schema_version:'1.0',workflow_version:result?.document?'document-v3':'parallel-v2',review_mode:result?.document?'strict':'basic',operation:'audit',version_id:detailVersion.version_id}));
-        else{const v=await officeApi<Version>(`${prefix}/tasks/${selected}/versions/${detailVersion.version_id}/exports`,{schema_version:'1.0'});setVersions(old=>old.map(x=>x.version_id===v.version_id?v:x));setNotice('已根据本版主数据重新生成 Word，需求含义与审核记录未改变。')}
+        if(action==='audit')setRun(await workpalApi<Run>(`${prefix}/tasks/${selected}/runs`,{schema_version:'1.0',workflow_version:result?.document?'document-v3':'parallel-v2',review_mode:result?.document?'strict':'basic',operation:'audit',version_id:detailVersion.version_id}));
+        else{const v=await workpalApi<Version>(`${prefix}/tasks/${selected}/versions/${detailVersion.version_id}/exports`,{schema_version:'1.0'});setVersions(old=>old.map(x=>x.version_id===v.version_id?v:x));setNotice('已根据本版主数据重新生成 Word，需求含义与审核记录未改变。')}
       }
     }catch(e){setError((e as Error).message);if(action==='recover'){setNotice('');recoveryAttempt.current=null}}finally{setBusy(false);setRecovering(false);setCancelOpen(false)}
   }
-  async function removeSource(source:Source){setBusy(true);try{await officeApi(`${prefix}/tasks/${draftId}/sources/${source.source_id}`,{schema_version:'1.0',revision:source.revision,approval:source.approval,detached:true},'PATCH');setSources(old=>old.filter(s=>s.source_id!==source.source_id));if(baseline?.source_id===source.source_id){setBaseline(null);setBaselineName('');setFocusIds([])}}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+  async function removeSource(source:Source){setBusy(true);try{await workpalApi(`${prefix}/tasks/${draftId}/sources/${source.source_id}`,{schema_version:'1.0',revision:source.revision,approval:source.approval,detached:true},'PATCH');setSources(old=>old.filter(s=>s.source_id!==source.source_id));if(baseline?.source_id===source.source_id){setBaseline(null);setBaselineName('');setFocusIds([])}}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
   const hasInput=!!information.trim()||sources.some(s=>s.role==='design_source'&&['readable','partial'].includes(s.status))||!!baseline;
   const visibleIssues=(result?.issues||[]).filter(i=>(filter==='all'||filter==='open'&&['open','unresolved'].includes(i.status)||i.status===filter)&&(roleFilter==='all'||i.owner_role===roleFilter)&&(!issueQuery||(i.description+i.id+i.required_material).includes(issueQuery)));
 

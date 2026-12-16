@@ -87,17 +87,17 @@ def test_preview_decodes_partial_text_and_keeps_only_recent_content():
 
 
 def test_office_activity_tracks_only_current_assistant_and_public_answer():
-    from packages.adapters.pipeline_output import OfficeStep
+    from packages.adapters.pipeline_output import ChatStep
 
     output = PipelineOutput()
     reported = []
-    step = OfficeStep("run", "text", "office", "user", secret="test-secret", on_progress=reported.append)
+    step = ChatStep("run", "text", "assistant", "user", secret="test-secret", on_progress=reported.append)
     output.steps["session"] = step
 
     def message(identifier, parent="user"):
         output.accept({"type": "message.updated", "properties": {"info": {
             "id": identifier, "sessionID": "session", "parentID": parent,
-            "agent": "office", "role": "assistant",
+            "agent": "assistant", "role": "assistant",
         }}})
 
     def part(key, kind, *, session="session", message_id="first", **data):
@@ -129,7 +129,7 @@ def test_office_activity_tracks_only_current_assistant_and_public_answer():
     part("r1", "reasoning")
     status("reply", "公开回答")
     assert output.snapshot("unrelated") == {}
-    assert reported == ["正在思考", "正在生成回答"]
+    assert reported == ["正在思考", "正在准备调用工具", "正在执行工具", "正在思考", "正在生成回答"]
     part("t3", "tool", message_id="second", state={"status": "running"})
     status("tool", "公开回答")
     part("t3", "tool", message_id="second", state={"status": "completed"})
@@ -150,3 +150,91 @@ def test_office_activity_tracks_only_current_assistant_and_public_answer():
     status("reply", "公开文字")
     part("public", "text", message_id="third", text="第三段")
     status("reply", "第三段")
+
+
+def test_chat_progress_uses_the_remaining_tool_until_all_calls_finish():
+    from packages.adapters.pipeline_output import ChatStep
+
+    labels = []
+    step = ChatStep("job", "text", "assistant", "user", on_progress=labels.append)
+    step.begin_message("answer")
+
+    def tool(name, phase):
+        step.part({
+            "type": "tool", "messageID": "answer", "id": name, "tool": name,
+            "state": {"status": phase, "input": {"name": "pdf", "code": "private"}},
+        })
+
+    tool("workpal_run_python", "pending")
+    assert labels[-1] == "正在准备运行 Python"
+    tool("workpal_run_python", "running")
+    tool("skill", "running")
+    assert labels[-1] == "正在加载 Skill"
+    tool("skill", "completed")
+    assert labels[-2:] == ["已加载文档技能 · pdf", "正在隔离环境中运行 Python"]
+    tool("workpal_load_tools", "running")
+    assert labels[-1] == "正在加载所需工具"
+    tool("workpal_read_resource", "running")
+    tool("workpal_load_tools", "completed")
+    assert labels[-1] == "正在读取授权资料"
+    step.part({"type": "reasoning", "messageID": "answer", "id": "r", "time": {"start": 1}})
+    assert labels[-1] == "正在读取授权资料"
+    tool("workpal_read_resource", "error")
+    assert labels[-1] == "正在隔离环境中运行 Python"
+    tool("skill", "pending")
+    tool("skill", "running")
+    assert "正在思考" not in labels and "private" not in str(labels)
+    tool("workpal_run_python", "completed")
+    assert labels[-1] == "正在思考"
+    step.begin_message("next")
+    step.part({"type": "text", "messageID": "next", "id": "public", "text": "正文"})
+    step.part({"type": "reasoning", "messageID": "next", "id": "late", "time": {"end": 2}})
+    assert labels[-1] == "正在生成回答"
+
+
+async def test_reconnect_after_stalled_event_headers_and_preserve_skill_progress(monkeypatch):
+    from contextlib import asynccontextmanager, suppress
+
+    from packages.adapters import pipeline_output
+
+    monkeypatch.setattr(pipeline_output, "EVENT_CONNECT_SECONDS", .05)
+    output = PipelineOutput()
+    reported = []
+    step = pipeline_output.ChatStep("task", "text", "assistant", "prompt", on_progress=reported.append)
+    output.steps["session"] = step
+    attempts = 0
+    notified = asyncio.Event()
+
+    async def latest(session):
+        return None
+
+    async def lines():
+        yield "data: " + json.dumps({"type": "message.updated", "properties": {"info": {
+            "sessionID": "session", "role": "assistant", "agent":"assistant", "parentID":"prompt", "id":"m"}}})
+        event = {"type":"message.part.updated", "properties":{"part":{
+            "id":"part","messageID":"m","sessionID":"session","type":"tool","tool":"skill",
+            "state":{"status":"completed","input":{"name":"xlsx"}}}}}
+        for _ in range(2):
+            yield "data: " + json.dumps({"payload":event})
+        notified.set()
+        await asyncio.Event().wait()
+
+    @asynccontextmanager
+    async def stream(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            await asyncio.Event().wait()
+        yield SimpleNamespace(raise_for_status=lambda: None, aiter_lines=lines)
+
+    task = asyncio.create_task(output.watch(SimpleNamespace(
+        http=SimpleNamespace(stream=stream), latest=latest)))
+    try:
+        await asyncio.wait_for(notified.wait(), 4)
+        assert attempts == 2 and output.connected.is_set()
+        assert reported == ["已加载文档技能 · xlsx"]
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+    assert not output.connected.is_set()

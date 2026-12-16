@@ -1,6 +1,6 @@
 import {useLayoutEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
-import type {Conversation} from "./office-api";
+import type {Conversation} from "./workpal-api";
 import {Icon} from "./workpal-chat";
 
 type Props={items:Conversation[];current:string|undefined;onOpen:(item:Conversation)=>void;
@@ -65,6 +65,6 @@ export function RecentChats({items,current,onOpen,onRename,onDelete}:Props){
     {menu&&createPortal(<div className="wp-row-menu" id="recent-chat-actions" role="group" aria-label="对话操作" ref={panel}>
       <button type="button" onClick={()=>{setMenu(null);onRename(menu.item);}}><Icon name="compose"/>重命名</button>
       <button type="button" className="wp-delete" onClick={()=>{setMenu(null);onDelete(menu.item);}}><Icon name="trash"/>删除对话</button>
-    </div>,menu.anchor.closest(".office-root")??document.body)}
+    </div>,menu.anchor.closest(".workpal-root")??document.body)}
   </section>;
 }

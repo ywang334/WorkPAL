@@ -22,7 +22,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('folder', type=Path)
     parser.add_argument('--base', default='http://127.0.0.1:18765')
-    parser.add_argument('--credentials', type=Path, default=Path('deploy/runtime/initial-admin.credentials'))
+    parser.add_argument('--credentials', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--title', default='文件夹默认操作完整验收')
     parser.add_argument('--order-from', type=Path, help='Preserve the file order of a saved request')

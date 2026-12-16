@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {officeApi, type Schema} from './office-api';
+import {workpalApi, type Schema} from './workpal-api';
 import './strategy.css';
 import './hardware.css';
 import {HardwareWorkbookView} from './hardware-workbook';
@@ -35,7 +35,7 @@ export function HardwareWorkspace(){
   const active=!!run&&['queued','running'].includes(run.status);
 
   async function refresh(){
-    const [a,b]=await Promise.all([officeApi<Schema['HardwareTasks']>(prefix+'/tasks'),officeApi<Schema['StrategyTasks']>('/strategy/tasks')]);
+    const [a,b]=await Promise.all([workpalApi<Schema['HardwareTasks']>(prefix+'/tasks'),workpalApi<Schema['StrategyTasks']>('/strategy/tasks')]);
     setTasks(a.items);setStrategies(b.items);
     const upstream=b.items.find(t=>t.current_version_id===strategyId);
     if(upstream&&!project)setProject(upstream.project);
@@ -47,12 +47,12 @@ export function HardwareWorkspace(){
     const load=async()=>{
       if(loading)return;loading=true;
       try{
-        const t=await officeApi<Task>(`${prefix}/tasks/${selected}`);
+        const t=await workpalApi<Task>(`${prefix}/tasks/${selected}`);
         if(!alive)return;
-        const r=t.current_run_id?await officeApi<Run>(`${prefix}/runs/${t.current_run_id}`):null;
+        const r=t.current_run_id?await workpalApi<Run>(`${prefix}/runs/${t.current_run_id}`):null;
         if(!alive)return;
         const latest=r?.version_id||t.current_version_id||null;
-        if(loaded!==latest){const v=await officeApi<Schema['HardwareVersions']>(`${prefix}/tasks/${selected}/versions`);if(!alive)return;loaded=latest;setVersions(v.items);if(latest)void refresh().catch(()=>{})}
+        if(loaded!==latest){const v=await workpalApi<Schema['HardwareVersions']>(`${prefix}/tasks/${selected}/versions`);if(!alive)return;loaded=latest;setVersions(v.items);if(latest)void refresh().catch(()=>{})}
         setTask(t);setRun(r);setConnected(true);
       }catch(e){if(alive){setConnected(false);setError((e as Error).message)}}finally{loading=false}
     };
@@ -71,13 +71,13 @@ export function HardwareWorkspace(){
     if(draftId)return draftId;
     if(draftPromise.current)return draftPromise.current;
     if(!project.trim())throw new Error('请先填写项目名称。');
-    draftPromise.current=officeApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()}).then(value=>{setDraftId(value.task_id);return value.task_id}).catch(error=>{draftPromise.current=null;throw error});return draftPromise.current;
+    draftPromise.current=workpalApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()}).then(value=>{setDraftId(value.task_id);return value.task_id}).catch(error=>{draftPromise.current=null;throw error});return draftPromise.current;
   }
   async function upload(file:File,kind:'strategy'|'interfaces'|'catalog'){
     setBusy(true);setError('');
     try{
       const id=await ensureDraft();const body=new FormData();body.append('files',file);body.append('kind',kind);
-      const value=await officeApi<Source>(`${prefix}/tasks/${id}/sources`,body);
+      const value=await workpalApi<Source>(`${prefix}/tasks/${id}/sources`,body);
       if(kind==='strategy'){setSource(value);setStrategyId('')}else setSupplements(old=>[...old.filter(s=>s.kind!==kind),value]);
       await refresh();
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
@@ -91,13 +91,13 @@ export function HardwareWorkspace(){
         cabinet_width_mm:width===''?null:Number(width),review_mode:strict?'strict':'basic',expected_version_id:expected};
       const serialized=JSON.stringify(body);
       if(submission.current?.body!==serialized)submission.current={body:serialized,key:crypto.randomUUID?.()||String(Date.now())};
-      const value=await officeApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);
+      const value=await workpalApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);
       submission.current=null;choose(id);setRun(value);await refresh();
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function command(action:'recover'|'cancel'){
     if(!run)return;setBusy(true);setError('');
-    try{setRun(await officeApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}))}
+    try{setRun(await workpalApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}))}
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   const stage=run?.stage==='validate'||run?.stage==='audit'?'allocate':run?.stage;

@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import re
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from tests.auth_helpers import AuthenticatedClient
 from tests.detail_fixtures import DetailFakeClient
 from tests.test_api import headers
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "stages/stages-4"
+EXAMPLE = Path(os.environ.get("WORKPAL_TEST_FIXTURES", Path(__file__).resolve().parents[1])) / "stages/stages-4"
 
 
 @pytest.mark.skipif(

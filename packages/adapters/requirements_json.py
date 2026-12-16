@@ -414,8 +414,8 @@ def document_context_budget():
         selected = load_project_model()
     if not selected:
         return 64_000
-    reserve = 12_000 + max(0, selected.output_tokens - 8192)
-    return min(configuration()["workflows"]["document_context_bytes"], max(16_000, (selected.context_tokens - reserve) * 2))
+    reserve = 12_000 + max(0, (selected.output_tokens or 8192) - 8192)
+    return min(configuration()["engineering"]["document_context_bytes"], max(16_000, (selected.context_tokens - reserve) * 2))
 
 
 async def prompt_json(client, session, role, payload, schema, instruction):
@@ -479,7 +479,7 @@ async def prompt_json(client, session, role, payload, schema, instruction):
         notify_progress(client, session, state="submitted", characters=0, summary="")
         try:
             response = await client.api(
-                "POST", f"/session/{session}/message", json=body, timeout=configuration()["workflows"]["model_seconds"]
+                "POST", f"/session/{session}/message", json=body, timeout=configuration()["engineering"]["model_seconds"]
             )
         except (httpx.HTTPError, ValueError):
             pass

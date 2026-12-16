@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import time
 from pathlib import Path
 
@@ -55,7 +56,7 @@ def test_five_professionals_are_concurrent_independent_and_only_one_audit_pass(t
     ) as client:
         task = create(client)
         # Every subsequent document-based acceptance uses the renamed input.
-        source = Path("AP1000主给水系统测控资料_完整版.md")
+        source = Path(os.environ.get("WORKPAL_TEST_FIXTURES", ".")) / "AP1000主给水系统测控资料_完整版.md"
         upload = client.post(
             PREFIX + f"/tasks/{task}/sources",
             files={"files": (source.name, source.read_bytes(), "text/markdown")},
@@ -426,7 +427,7 @@ def test_uncertain_request_pauses_new_batches_until_the_original_is_queried(tmp_
         create_app(Settings(state_dir=tmp_path), client_factory=lambda _: fake)
     ) as client:
         task = create(client)
-        source = Path("AP1000主给水系统测控资料_完整版.md")
+        source = Path(os.environ.get("WORKPAL_TEST_FIXTURES", ".")) / "AP1000主给水系统测控资料_完整版.md"
         upload = client.post(
             PREFIX + f"/tasks/{task}/sources",
             files={"files": (source.name, source.read_bytes(), "text/markdown")},

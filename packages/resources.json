@@ -1,0 +1,85 @@
+{
+  "user_management": {
+    "storage_quota_gb": 50
+  },
+  "model_access": {
+    "local_providers": [],
+    "probe_providers": []
+  },
+  "scheduling": {
+    "model_jobs": 256,
+    "per_model": 256,
+    "tool_jobs": 256,
+    "per_user": 8
+  },
+  "modules": {
+    "monitor": true,
+    "tuning": true,
+    "st_code": true,
+    "engineering": true
+  },
+  "sessions": {
+    "cleanup_seconds": 60,
+    "policy_cache_seconds": 30,
+    "startup_seconds": 300,
+    "save_seconds": 300
+  },
+  "preferences": {
+    "default_effort": "medium"
+  },
+  "transport": {
+    "output_continuations": 2,
+    "session_read_retries": 12,
+    "resource_page_chars": 24000,
+    "request_bytes": 67108864
+  },
+  "uploads": {
+    "file_bytes": 268435456,
+    "attachments": 512
+  },
+  "code_execution": {
+    "enabled": true,
+    "scratch_bytes": 2147483648,
+    "output_bytes": 1073741824,
+    "output_files": 512
+  },
+  "archives": {
+    "legacy_encoding": "gb18030"
+  },
+  "tools": {
+    "archive_entries": 65536,
+    "archive_files": 8192,
+    "expanded_bytes": 4294967296,
+    "worker_memory_bytes": 4294967296,
+    "worker_output_bytes": 134217728,
+    "table_rows": 1048575,
+    "table_columns": 16384,
+    "pdf_pages": 10000,
+    "skill_field_chars": 65536,
+    "example_chars": 4096,
+    "agent_examples": 64,
+    "archive_path_chars": 32768,
+    "visual_edge": 1800,
+    "visual_png_bytes": 1800000,
+    "visual_batch": 6,
+    "skill_chars": 1048576,
+    "agent_skills": 256,
+    "tool_seconds": 1800
+  },
+  "engineering": {
+    "model_seconds": 3600,
+    "context_bytes": 262144,
+    "source_bytes": 1073741824,
+    "detail_concurrency": 5,
+    "document_context_bytes": 480000,
+    "analysis_characters": 1000000,
+    "detail_context_bytes": 196608,
+    "software_context_bytes": 196608,
+    "st_files": 128,
+    "st_chars": 2000000,
+    "st_lines": 100000,
+    "st_file_chars": 400000,
+    "st_file_lines": 20000,
+    "st_line_chars": 12000
+  }
+}

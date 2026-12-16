@@ -208,7 +208,8 @@ def test_later_reviews_select_original_citations_without_changing_assertions():
     assert focused_payload({**source,"round":1},"r1/R1",CardAnalysisStage)["evidence_records"] == source["evidence_records"]
 
 
-def test_large_audit_partitions_complete_objects_and_evidence_and_reuses_checkpoints(tmp_path):
+def test_large_audit_partitions_complete_objects_and_evidence_and_reuses_checkpoints(tmp_path,monkeypatch):
+    monkeypatch.setattr("apps.orchestrator.requirements.REQUIREMENTS_CONTEXT_BYTES",64000)
     from apps.orchestrator.requirements import checksum
     from packages.adapters.opencode import requirements_context_bytes, requirements_prompt_content
     from packages.adapters.requirements_batches import evidence_rows

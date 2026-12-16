@@ -10,6 +10,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from apps.orchestrator.workflow import QueuedWorkflow
 from packages.adapters.model_selection import bind_run_model, model_fingerprint
 from packages.adapters.opencode import (
     REQUIREMENTS_CONTEXT_BYTES,
@@ -133,12 +134,11 @@ def merge_items(previous, incoming, key="id"):
     return list(merged.values())
 
 
-class RequirementsEngine:
+class RequirementsEngine(QueuedWorkflow):
     def __init__(self, db, platform, client, *, recover_running=True):
         self.db, self.platform, self.client = db, platform, client
         self.store = RequirementsStore(db, platform)
-        self.wake = asyncio.Event()
-        self.active_id = self.active_task = None
+        self.init_queue()
         self.timeout = max(
             30, int(os.getenv("REQUIREMENTS_MODEL_TIMEOUT_SECONDS", "600"))
         )
@@ -159,8 +159,8 @@ class RequirementsEngine:
             self.source_info(r) for r in self.store.list(owner, task_id, "source", conn)
         ]
         task.file_bytes_limit = int(os.getenv("OFFICE_MAX_FILE_BYTES", "20971520"))
-        task.file_count_limit = configuration()["chat"]["attachments"]
-        task.total_bytes_limit = configuration()["workflows"]["source_bytes"]
+        task.file_count_limit = configuration()["uploads"]["attachments"]
+        task.total_bytes_limit = configuration()["engineering"]["source_bytes"]
         task.analysis_characters_limit = MAX_ANALYSIS_CHARACTERS
         return task
 
@@ -2380,26 +2380,3 @@ class RequirementsEngine:
         run.error_code, run.error = "PAUSED", "已暂停，可随时继续执行。"
         self.emit(row, run, "warning", "执行已暂停", "已完成的结果已保存，继续执行时从暂停处接着进行。")
         return self.run(run_id, owner)
-
-    async def serve(self):
-        while True:
-            self.wake.clear()
-            queued = sorted(
-                self.store.list(kind="run", status="queued"),
-                key=lambda r: r["data"]["public"]["created_at"],
-            )
-            if queued:
-                self.active_id = queued[0]["id"]
-                self.active_task = asyncio.create_task(self.process(self.active_id))
-                try:
-                    await self.active_task
-                except asyncio.CancelledError:
-                    if asyncio.current_task().cancelling():
-                        raise
-                finally:
-                    self.active_id = self.active_task = None
-            else:
-                try:
-                    await asyncio.wait_for(self.wake.wait(), 2)
-                except TimeoutError:
-                    pass

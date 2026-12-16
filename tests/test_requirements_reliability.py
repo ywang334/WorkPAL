@@ -240,7 +240,8 @@ def test_missing_scenario_exit_is_repaired_with_flat_feedback_and_preserved_outp
         assert cp["state"] == "completed"
 
 
-def test_large_invalid_output_does_not_overflow_repair_context_or_drop_evidence(tmp_path):
+def test_large_invalid_output_does_not_overflow_repair_context_or_drop_evidence(tmp_path,monkeypatch):
+    monkeypatch.setattr("apps.orchestrator.requirements.REQUIREMENTS_CONTEXT_BYTES",64000)
     from packages.adapters.opencode import requirements_context_bytes, requirements_prompt_content
     from packages.contracts.requirements import CardControlStage
 

@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 import {RequirementsDocument} from './requirements-document';
 import {RequirementsFeedback} from './requirements-feedback';
 import {HardwareWorkbookView} from './hardware-workbook';

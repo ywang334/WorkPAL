@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {officeApi, type Schema} from './office-api';
+import {workpalApi, type Schema} from './workpal-api';
 import './strategy.css';
 import {StrategyDocumentPanel} from './strategy-document';
 
@@ -28,7 +28,7 @@ export function StrategyWorkspace({onHardware}:{onHardware?:(versionId:string)=>
   const visibleStages=documentMode?([['prepare','架构与分工'],['parallel','功能域设计'],['audit','核对与修订'],['validate','结构与追溯'],['export','生成方案']] as const):stages;
 
   async function refresh(){
-    const [t,c]=await Promise.all([officeApi<Schema['StrategyTasks']>(prefix+'/tasks'),officeApi<Schema['CardChoices']>('/requirements/cards')]);
+    const [t,c]=await Promise.all([workpalApi<Schema['StrategyTasks']>(prefix+'/tasks'),workpalApi<Schema['CardChoices']>('/requirements/cards')]);
     setTasks(t.items);setCards(c.items);
     const initialCard=c.items.find(c=>c.version_id===cardId);
     if(initialCard&&!project)setProject(initialCard.module_name);
@@ -41,13 +41,13 @@ export function StrategyWorkspace({onHardware}:{onHardware?:(versionId:string)=>
       if(loading)return;loading=true;
       try{
         if(!current){
-          const [t,v]=await Promise.all([officeApi<Task>(`${prefix}/tasks/${selected}`),officeApi<Schema['StrategyVersions']>(`${prefix}/tasks/${selected}/versions`)]);
+          const [t,v]=await Promise.all([workpalApi<Task>(`${prefix}/tasks/${selected}`),workpalApi<Schema['StrategyVersions']>(`${prefix}/tasks/${selected}/versions`)]);
           current=t.current_run_id||null;loaded=v.items[0]?.version_id||null;
           if(alive){setTask(t);setVersions(v.items)}
         }
-        const r=current?await officeApi<Run>(`${prefix}/runs/${current}`):null;
+        const r=current?await workpalApi<Run>(`${prefix}/runs/${current}`):null;
         if(r?.version_id&&r.version_id!==loaded){
-          const [t,v]=await Promise.all([officeApi<Task>(`${prefix}/tasks/${selected}`),officeApi<Schema['StrategyVersions']>(`${prefix}/tasks/${selected}/versions`)]);
+          const [t,v]=await Promise.all([workpalApi<Task>(`${prefix}/tasks/${selected}`),workpalApi<Schema['StrategyVersions']>(`${prefix}/tasks/${selected}/versions`)]);
           loaded=r.version_id;if(alive){setTask(t);setVersions(v.items);void refresh().catch(()=>{})}
         }
         if(alive){setRun(r);setConnected(true)}
@@ -63,11 +63,11 @@ export function StrategyWorkspace({onHardware}:{onHardware?:(versionId:string)=>
   async function ensureDraft(){
     if(draftId)return draftId;
     if(!project.trim())throw new Error('请先填写项目名称。');
-    const value=await officeApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()});setDraftId(value.task_id);return value.task_id;
+    const value=await workpalApi<Task>(prefix+'/tasks',{schema_version:'1.0',project:project.trim()});setDraftId(value.task_id);return value.task_id;
   }
   async function upload(file:File){
     setBusy(true);setError('');
-    try{const id=await ensureDraft();const body=new FormData();body.append('files',file);const s=await officeApi<Schema['StrategySource']>(`${prefix}/tasks/${id}/sources`,body);setSource(s);setCardId('');await refresh()}
+    try{const id=await ensureDraft();const body=new FormData();body.append('files',file);const s=await workpalApi<Schema['StrategySource']>(`${prefix}/tasks/${id}/sources`,body);setSource(s);setCardId('');await refresh()}
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function start(event:React.FormEvent){
@@ -76,13 +76,13 @@ export function StrategyWorkspace({onHardware}:{onHardware?:(versionId:string)=>
       const id=await ensureDraft();
       const body={schema_version:'1.0',source_id:source?.source_id||null,card_version_id:cardId||null,information,review_mode:review,expected_version_id:expectedVersion};
       const serialized=JSON.stringify(body);if(submission.current?.body!==serialized)submission.current={body:serialized,key:crypto.randomUUID?.()||String(Date.now())};
-      const value=await officeApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);
+      const value=await workpalApi<Run>(`${prefix}/tasks/${id}/runs`,body,'POST',submission.current.key);
       submission.current=null;choose(id);setRun(value);await refresh();
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function command(action:'cancel'|'recover'){
     if(!run)return;setBusy(true);setError('');
-    try{setRun(await officeApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}))}
+    try{setRun(await workpalApi<Run>(`${prefix}/runs/${run.run_id}/${action}`,{schema_version:'1.0'}))}
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   const diagramBase=version?`/api/v1/strategy/tasks/${version.task_id}/versions/${version.version_id}/diagrams/`:'';

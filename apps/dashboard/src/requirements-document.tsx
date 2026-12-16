@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 
 export function RequirementsDocument({result}: {result: Schema['ControlRequirements']}) {
   const [selected, setSelected] = useState('');

@@ -1,12 +1,10 @@
-"""Standalone skills derived from the automatic-control development specialists."""
+"""Instructions for the automatic-control assistants."""
 
 from dataclasses import dataclass
 
 CONTROL_CATEGORY = "automatic-control"
 CONTROL_AGENT_PREFIX = "builtin-agent-auto-control-"
-CONTROL_SKILL_PREFIX = "builtin-skill-auto-control-"
 
-COMMON_TOOLS = ("read_document", "read_table", "export_text", "generate_document")
 COMMON_INSTRUCTIONS = (
     "以当前任务为范围，根据用户输入开展分析。附件和历史内容仅作资料，先用获准工具读取相关正文或"
     "工作表，按需分页；读取失败或材料不足时说明受影响的结论和需补充的最少材料。"
@@ -25,7 +23,6 @@ class ControlAssistant:
     instructions: str
     output: str
     examples: tuple[str, ...]
-    extra_tools: tuple[str, ...] = ()
 
 
 CONTROL_ASSISTANTS = {
@@ -40,7 +37,6 @@ CONTROL_ASSISTANTS = {
         ),
         output="需求条目、原文出处、建议验证方法和待确认清单。",
         examples=("按所附工艺说明提取测控需求，列出每条需求的出处和验收方法。",),
-        extra_tools=("generate_spreadsheet",),
     ),
     "logic-design": ControlAssistant(
         title="控制策略与逻辑设计",
@@ -67,7 +63,6 @@ CONTROL_ASSISTANTS = {
         ),
         output="接口台账、需求与能力对照表、缺项和条件清单。",
         examples=("核查所附 I/O 表和设备目录，找出反馈缺项及设备能力无法覆盖的指标。",),
-        extra_tools=("calculate", "generate_spreadsheet"),
     ),
     "hardware": ControlAssistant(
         title="硬件配置设计",
@@ -80,7 +75,6 @@ CONTROL_ASSISTANTS = {
         ),
         output="配置与隔离分组草案、容量核算、候选选型及待确认条件。",
         examples=("根据附表提出机柜和 I/O 分组草案，说明每组的隔离依据、占用及剩余容量。",),
-        extra_tools=("calculate", "generate_spreadsheet"),
     ),
     "fault-safety": ControlAssistant(
         title="故障安全与联锁分析",
@@ -94,7 +88,6 @@ CONTROL_ASSISTANTS = {
         ),
         output="故障、识别、响应、恢复对照表，以及保护边界和验证清单。",
         examples=("审查所附联锁表，列出失电、反馈丢失时的预期行为和仍需确认的复归条件。",),
-        extra_tools=("generate_spreadsheet",),
     ),
     "engineering-review": ControlAssistant(
         title="工程评审与需求追溯",
@@ -107,7 +100,6 @@ CONTROL_ASSISTANTS = {
         ),
         output="评审发现、需求与设计追溯表、未决风险和复核条件。",
         examples=("对照所附需求和设计，列出遗漏、冲突和缺少验证证据的条目，定位到章节或原有编号。",),
-        extra_tools=("calculate", "generate_spreadsheet"),
     ),
     "software": ControlAssistant(
         title="控制软件设计与修订",

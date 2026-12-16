@@ -1,4 +1,4 @@
-"""Persistent users and versioned office resources; independent of process-local sessions."""
+"""Persistent users and versioned workspace resources; independent of process-local sessions."""
 
 import hashlib
 import hmac
@@ -91,14 +91,6 @@ owners = Table(
     Column("id", String, primary_key=True),
     Column("owner_id", String, nullable=False, index=True),
 )
-tool_settings = Table(
-    "office_tool_setting",
-    metadata,
-    Column("id", String, primary_key=True),
-    Column("enabled", Boolean, nullable=False),
-)
-
-
 def password_hash(password):
     if not 10 <= len(password) <= 128:
         raise DomainError("INVALID_PASSWORD", "密码长度须为 10–128 个字符", 422)
@@ -275,7 +267,7 @@ class Platform:
 
     def import_legacy(self, admin_id):
         from packages.adapters.catalog import read_catalog
-        from packages.adapters.storage import chat_sessions, runs, tuning_runs
+        from packages.adapters.storage import runs, tuning_runs
 
         with self.engine.begin() as c:
             for table in (runs, tuning_runs):
@@ -285,13 +277,8 @@ class Platform:
                         is None
                     ):
                         self.claim(resource_id, admin_id, c)
-            c.execute(
-                chat_sessions.update()
-                .where(chat_sessions.c.user_id.not_in(select(users.c.id)))
-                .values(user_id=admin_id)
-            )
         # Deterministic IDs make repeated imports safe and never overwrite edits.
-        from packages.adapters.office_resources import ResourceService
+        from packages.adapters.resource_library import ResourceService
 
         service = ResourceService(self)
         catalog = read_catalog(self.catalog_root)
@@ -314,13 +301,60 @@ class Platform:
                         title=item.title[:80],
                         description=item.description[:1000] or item.title,
                         instructions=path.read_text(encoding="utf-8")[:12000],
-                        tools=[],
                     ),
                     resource_id=resource_id,
                 )
                 if item.deleted:
                     service.state(resource_id, admin_id, archived=True)
         service.seed(admin_id)
+        self.import_conversations(admin_id)
+
+    def import_conversations(self, admin_id):
+        """Copy visible messages once. Preserve history ownership and never revive a deleted chat."""
+        from packages.adapters.resource_library import GENERAL_AGENT
+        from packages.adapters.storage import chat_messages, chat_sessions, idempotency
+
+        with self.engine.begin() as conn:
+            # Preserve existing account owners. Pre-account local and proxy identities
+            # belonged to the site administrator under the original import policy.
+            conn.execute(
+                chat_sessions.update()
+                .where(chat_sessions.c.user_id.not_in(select(users.c.id)))
+                .values(user_id=admin_id)
+            )
+            sessions = conn.execute(
+                select(chat_sessions).join(users, users.c.id == chat_sessions.c.user_id)
+            ).mappings()
+            for session in sessions:
+                marker = hashlib.sha256(("import-chat:" + session["id"]).encode()).hexdigest()
+                if conn.execute(select(idempotency.c.key).where(idempotency.c.key == marker)).first():
+                    continue
+                history = conn.execute(
+                    select(chat_messages).where(
+                        chat_messages.c.session_id == session["id"],
+                        chat_messages.c.role.in_(("user", "assistant")),
+                    ).order_by(chat_messages.c.created_at, chat_messages.c.id)
+                ).mappings().all()
+                if not history:
+                    continue
+                version = conn.execute(select(resources.c.published_version).where(
+                    resources.c.id == GENERAL_AGENT
+                )).scalar_one()
+                cid = uid()
+                conn.execute(conversations.insert().values(
+                    id=cid, owner_id=session["user_id"],
+                    data=dict(id=cid, title=session["title"], agent_id=GENERAL_AGENT,
+                              agent_title="通用助手", agent_version=version, created_at=session["created_at"],
+                              updated_at=history[-1]["created_at"]),
+                ))
+                for entry in history:
+                    mid = uid()
+                    conn.execute(messages.insert().values(
+                        id=mid, conversation_id=cid,
+                        data=dict(id=mid, role=entry["role"], content=entry["content"], files=[],
+                                  execution_id=None, created_at=entry["created_at"]),
+                    ))
+                conn.execute(idempotency.insert().values(key=marker, hash=marker, data={"id":cid}))
 
     def admin_id(self):
         with self.engine.connect() as c:

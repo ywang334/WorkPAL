@@ -42,16 +42,7 @@
             "$ref": "#/$defs/SkillRef"
           },
           "maxItems": 256,
-          "minItems": 1,
           "title": "Skills",
-          "type": "array"
-        },
-        "tools": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "title": "Tools",
           "type": "array"
         }
       },
@@ -61,6 +52,32 @@
         "skills"
       ],
       "title": "AgentContent",
+      "type": "object"
+    },
+    "DocumentSkill": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "DocumentSkill",
       "type": "object"
     },
     "ResourceInfo": {
@@ -133,6 +150,17 @@
           ],
           "default": null,
           "title": "Category"
+        },
+        "document_skill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentSkill"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -194,14 +222,6 @@
           "maxLength": 65536,
           "title": "Output Format",
           "type": "string"
-        },
-        "tools": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "title": "Tools",
-          "type": "array"
         }
       },
       "required": [

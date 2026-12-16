@@ -72,8 +72,7 @@ class SoftwareEngine(DetailEngine):
     def __init__(self, db, platform, client):
         self.db, self.platform, self.client = db, platform, client
         self.store = SoftwareStore(db, platform)
-        self.wake = asyncio.Event()
-        self.active_id = self.active_task = None
+        self.init_queue()
         self.review_count = 1
         self.timeout = max(30, int(os.getenv("SOFTWARE_MODEL_TIMEOUT_SECONDS", "900")))
         for row in self.store.list(kind="run", status="running"):

@@ -3,6 +3,23 @@
     "ModelServiceOption": {
       "additionalProperties": false,
       "properties": {
+        "vision": {
+          "default": true,
+          "title": "Vision",
+          "type": "boolean"
+        },
+        "inference": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inference"
+        },
         "adjustable_effort": {
           "default": false,
           "title": "Adjustable Effort",

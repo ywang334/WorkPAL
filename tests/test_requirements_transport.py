@@ -335,8 +335,9 @@ def test_delta_update_preserves_unmodified_parameters_details_and_citations():
 
 def test_admitted_stage_does_not_depend_on_cached_readiness_probe_flag():
     client = object.__new__(OpenCodeClient)
-    client.ready = False
     client.settings = SimpleNamespace(provider="test", model="test")
+    client._model_readiness = {}
+    client.ready = False
     client.api = AsyncMock(
         side_effect=[
             [

@@ -4,19 +4,18 @@ import ctypes as ct
 import ctypes.util
 import os
 import re
-import struct
-import zlib
 import stat
+import struct
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 from packages.adapters.office_limits import file_bytes
-
 from packages.workpal import ROOT, configuration
 
-MAX_ENTRIES = configuration()["office_limits"]["archive_entries"]
-MAX_FILES = configuration()["office_limits"]["archive_files"]
-MAX_TOTAL_BYTES = configuration()["office_limits"]["expanded_bytes"]
+MAX_ENTRIES = configuration()["tools"]["archive_entries"]
+MAX_FILES = configuration()["tools"]["archive_files"]
+MAX_TOTAL_BYTES = configuration()["tools"]["expanded_bytes"]
 CHUNK_SIZE = 65536
 
 
@@ -24,7 +23,7 @@ def member_path(name):
     name = name.replace("\\", "/")
     if (not name or name.startswith("/") or ":" in name
             or any(ord(c) < 32 or ord(c) == 127 for c in name)
-            or ".." in name.split("/") or len(name) > configuration()["office_limits"]["archive_path_chars"]):
+            or ".." in name.split("/") or len(name) > configuration()["tools"]["archive_path_chars"]):
         raise ValueError("压缩包包含不安全的文件路径，未解压任何文件。")
     parts = PurePosixPath(name).parts
     if not parts:

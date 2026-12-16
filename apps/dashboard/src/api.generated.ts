@@ -55,23 +55,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Catalog */
-        get: operations["catalog_api_v1_catalog_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/models": {
         parameters: {
             query?: never;
@@ -237,60 +220,6 @@ export interface paths {
         put?: never;
         /** Cancel Tuning */
         post: operations["cancel_tuning_api_v1_tuning_runs__run_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chat/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Chat */
-        get: operations["list_chat_api_v1_chat_sessions_get"];
-        put?: never;
-        /** New Chat */
-        post: operations["new_chat_api_v1_chat_sessions_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chat/sessions/{session_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Chat */
-        delete: operations["delete_chat_api_v1_chat_sessions__session_id__delete"];
-        options?: never;
-        head?: never;
-        /** Rename Chat */
-        patch: operations["rename_chat_api_v1_chat_sessions__session_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/chat/sessions/{session_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Chat Messages */
-        get: operations["list_chat_messages_api_v1_chat_sessions__session_id__messages_get"];
-        put?: never;
-        /** Send Chat */
-        post: operations["send_chat_api_v1_chat_sessions__session_id__messages_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -765,15 +694,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tools": {
+    "/api/v1/storage": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Tools */
-        get: operations["list_tools_api_v1_tools_get"];
+        /** Storage Usage */
+        get: operations["storage_usage_api_v1_storage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -782,7 +711,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tools/{tool}": {
+    "/api/v1/storage/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stored Files */
+        get: operations["stored_files_api_v1_storage_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -791,12 +737,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
+        /** Remove Files */
+        post: operations["remove_files_api_v1_storage_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
-        /** Update Tool */
-        patch: operations["update_tool_api_v1_tools__tool__patch"];
+        patch?: never;
         trace?: never;
     };
     "/api/v1/files": {
@@ -904,23 +850,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tool-executions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Run Tool */
-        post: operations["run_tool_api_v1_tool_executions_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/executions/{execution_id}": {
         parameters: {
             query?: never;
@@ -983,23 +912,6 @@ export interface paths {
         put?: never;
         /** Cancel Execution */
         post: operations["cancel_execution_api_v1_executions__execution_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/internal/v1/office/{tool}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Internal Tool */
-        post: operations["internal_tool_internal_v1_office__tool__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2401,11 +2313,6 @@ export interface components {
             examples: string[];
             /** Skills */
             skills: components["schemas"]["SkillRef"][];
-            /**
-             * Tools
-             * @default []
-             */
-            tools: string[];
         };
         /** AgentWrite */
         AgentWrite: {
@@ -2430,11 +2337,6 @@ export interface components {
             examples: string[];
             /** Skills */
             skills: components["schemas"]["SkillRef"][];
-            /**
-             * Tools
-             * @default []
-             */
-            tools: string[];
             /** Visibility */
             visibility?: ("private" | "public") | null;
             /**
@@ -2465,6 +2367,10 @@ export interface components {
              * @constant
              */
             schema_version: "1.0";
+            /** Modules */
+            modules: {
+                [key: string]: boolean;
+            };
             /**
              * Default Effort
              * @default medium
@@ -2476,13 +2382,7 @@ export interface components {
             csrf_token: string;
             /** Initialized */
             initialized: boolean;
-            /**
-             * Limits
-             * @default {
-             *       "file_bytes": 52428800,
-             *       "attachments": 5
-             *     }
-             */
+            /** Limits */
             limits: {
                 [key: string]: number;
             };
@@ -3385,164 +3285,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["CardVersion"][];
         };
-        /** CatalogAgent */
-        CatalogAgent: {
-            /** Name */
-            name: string;
-            /** Description */
-            description: string;
-            /** Mode */
-            mode: string;
-            /** Skills */
-            skills: string[];
-            /** Tools */
-            tools: string[];
-        };
-        /** CatalogResponse */
-        CatalogResponse: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Agents */
-            agents: components["schemas"]["CatalogAgent"][];
-            /** Skills */
-            skills: components["schemas"]["CatalogSkill"][];
-            /** Deleted Skills */
-            deleted_skills: components["schemas"]["CatalogSkill"][];
-            /** Tools */
-            tools: components["schemas"]["CatalogTool"][];
-            /** Template */
-            template: string;
-        };
-        /** CatalogSkill */
-        CatalogSkill: {
-            /** Name */
-            name: string;
-            /** Title */
-            title: string;
-            /** Description */
-            description: string;
-            /** Triggers */
-            triggers: string[];
-            /** Agents */
-            agents: string[];
-            /** Registered */
-            registered: boolean;
-            /**
-             * Deleted
-             * @default false
-             */
-            deleted: boolean;
-            /**
-             * Deletable
-             * @default false
-             */
-            deletable: boolean;
-        };
-        /** CatalogTool */
-        CatalogTool: {
-            /** Name */
-            name: string;
-            /** Description */
-            description: string;
-            /** Agents */
-            agents: string[];
-        };
-        /** ChatMessage */
-        ChatMessage: {
-            /** Message Id */
-            message_id: string;
-            /** Session Id */
-            session_id: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "user" | "assistant" | "system";
-            /** Content */
-            content: string;
-            /** Created At */
-            created_at: string;
-            /** Run Id */
-            run_id?: string | null;
-            /**
-             * Status
-             * @default complete
-             * @enum {string}
-             */
-            status: "complete" | "pending" | "error";
-        };
-        /** ChatMessages */
-        ChatMessages: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Items */
-            items: components["schemas"]["ChatMessage"][];
-        };
-        /** ChatRequest */
-        ChatRequest: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Message */
-            message: string;
-            /**
-             * Scenario Id
-             * @default improvable
-             */
-            scenario_id: string;
-        };
-        /** ChatSession */
-        ChatSession: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Session Id */
-            session_id: string;
-            /** Title */
-            title: string;
-            /** Created At */
-            created_at: string;
-        };
-        /** ChatSessionRename */
-        ChatSessionRename: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Title */
-            title: string;
-        };
-        /** ChatSessions */
-        ChatSessions: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Items */
-            items: components["schemas"]["ChatSession"][];
-        };
-        /** ChatTurn */
-        ChatTurn: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            user_message: components["schemas"]["ChatMessage"];
-            response: components["schemas"]["ChatMessage"];
-        };
         /**
          * ComponentAging
          * @description Dimensionless wear severity: 0 is nominal, 1 is maximum modeled wear.
@@ -3703,6 +3445,35 @@ export interface components {
             schema_version: "1.0";
             /** Items */
             items: components["schemas"]["ConversationInfo"][];
+        };
+        /** ConversationMessage */
+        ConversationMessage: {
+            skill?: components["schemas"]["MessageSkill"] | null;
+            /** Id */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+            /** Files */
+            files: components["schemas"]["FileInfo"][];
+            /** Execution Id */
+            execution_id: string | null;
+            /** Created At */
+            created_at: string;
+        };
+        /** ConversationMessages */
+        ConversationMessages: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: "1.0";
+            /** Items */
+            items: components["schemas"]["ConversationMessage"][];
         };
         /** ConversationRename */
         ConversationRename: {
@@ -4617,6 +4388,13 @@ export interface components {
             /** Items */
             items: components["schemas"]["DetailVersion"][];
         };
+        /** DocumentSkill */
+        DocumentSkill: {
+            /** Name */
+            name: string;
+            /** Source */
+            source?: string | null;
+        };
         /** EmptyRequest */
         EmptyRequest: {
             /**
@@ -4738,6 +4516,8 @@ export interface components {
         };
         /** ExecutionInfo */
         ExecutionInfo: {
+            /** Storage Warning */
+            storage_warning?: string | null;
             /** Finished At */
             finished_at?: string | null;
             /** Id */
@@ -5531,6 +5311,10 @@ export interface components {
              * @constant
              */
             schema_version: "1.0";
+            /** Capabilities */
+            capabilities: {
+                [key: string]: string;
+            };
             /** Live */
             live: boolean;
             /** Ready */
@@ -5539,15 +5323,6 @@ export interface components {
             degraded: boolean;
             /** Components */
             components: components["schemas"]["ComponentHealth"][];
-        };
-        /** InternalOfficeCall */
-        InternalOfficeCall: {
-            /** Context Token */
-            context_token: string;
-            /** Arguments */
-            arguments: {
-                [key: string]: unknown;
-            };
         };
         /** IterationDetail */
         IterationDetail: {
@@ -5617,11 +5392,6 @@ export interface components {
         };
         /** MessageCreate */
         MessageCreate: {
-            /**
-             * Tool Ids
-             * @default []
-             */
-            tool_ids: string[];
             /** Content */
             content: string;
             /** Effort */
@@ -5639,13 +5409,6 @@ export interface components {
             id: string;
             /** Version */
             version: number;
-            /** Title */
-            title: string;
-        };
-        /** MessageTool */
-        MessageTool: {
-            /** Id */
-            id: string;
             /** Title */
             title: string;
         };
@@ -5670,6 +5433,13 @@ export interface components {
         };
         /** ModelServiceOption */
         ModelServiceOption: {
+            /**
+             * Vision
+             * @default true
+             */
+            vision: boolean;
+            /** Inference */
+            inference?: boolean | null;
             /**
              * Adjustable Effort
              * @default false
@@ -5758,40 +5528,6 @@ export interface components {
             reason: string;
             /** Warnings */
             warnings: string[];
-        };
-        /** OfficeMessage */
-        OfficeMessage: {
-            /**
-             * Tools
-             * @default []
-             */
-            tools: components["schemas"]["MessageTool"][];
-            skill?: components["schemas"]["MessageSkill"] | null;
-            /** Id */
-            id: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "user" | "assistant";
-            /** Content */
-            content: string;
-            /** Files */
-            files: components["schemas"]["FileInfo"][];
-            /** Execution Id */
-            execution_id: string | null;
-            /** Created At */
-            created_at: string;
-        };
-        /** OfficeMessages */
-        OfficeMessages: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Items */
-            items: components["schemas"]["OfficeMessage"][];
         };
         /**
          * PID
@@ -6095,6 +5831,7 @@ export interface components {
             created_at: string;
             /** Category */
             category?: "automatic-control" | null;
+            document_skill?: components["schemas"]["DocumentSkill"] | null;
         };
         /** ResourceList */
         ResourceList: {
@@ -6912,11 +6649,6 @@ export interface components {
              * @default
              */
             output_format: string;
-            /**
-             * Tools
-             * @default []
-             */
-            tools: string[];
         };
         /** SkillRef */
         SkillRef: {
@@ -6953,11 +6685,6 @@ export interface components {
              * @default
              */
             output_format: string;
-            /**
-             * Tools
-             * @default []
-             */
-            tools: string[];
             /** Visibility */
             visibility?: ("private" | "public") | null;
             /**
@@ -7390,6 +7117,54 @@ export interface components {
          * @enum {string}
          */
         SourceKind: "EXAMPLE" | "SIMULATION" | "REAL";
+        /** StorageDelete */
+        StorageDelete: {
+            /** File Ids */
+            file_ids: string[];
+        };
+        /** StoragePage */
+        StoragePage: {
+            /** Items */
+            items: components["schemas"]["StoredFile"][];
+            /** Total */
+            total: number;
+            usage: components["schemas"]["StorageUsage"];
+        };
+        /** StorageUsage */
+        StorageUsage: {
+            /** Used Bytes */
+            used_bytes: number;
+            /** Quota Bytes */
+            quota_bytes: number;
+            /** Generated Bytes */
+            generated_bytes: number;
+            /** Uploaded Bytes */
+            uploaded_bytes: number;
+            /** Count */
+            count: number;
+        };
+        /** StoredFile */
+        StoredFile: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Mime */
+            mime: string;
+            /** Size */
+            size: number;
+            /** Created At */
+            created_at: string;
+            /** Download Url */
+            download_url: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "generated" | "uploaded";
+            /** Conversation Title */
+            conversation_title: string | null;
+        };
         /** StrategyAddition */
         StrategyAddition: {
             /** Id */
@@ -8181,31 +7956,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["StrategyVersion"][];
         };
-        /** ToolInfo */
-        ToolInfo: {
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /** Description */
-            description: string;
-            /** Parameters */
-            parameters: {
-                [key: string]: unknown;
-            };
-            /** Enabled */
-            enabled: boolean;
-        };
-        /** ToolList */
-        ToolList: {
-            /**
-             * Schema Version
-             * @constant
-             */
-            schema_version: "1.0";
-            /** Items */
-            items: components["schemas"]["ToolInfo"][];
-        };
         /** ToolRequest */
         ToolRequest: {
             /**
@@ -8215,20 +7965,6 @@ export interface components {
             schema_version: "1.0";
             /** Call Context Token */
             call_context_token: string;
-        };
-        /** ToolRun */
-        ToolRun: {
-            /** Tool */
-            tool: string;
-            /** Arguments */
-            arguments: {
-                [key: string]: unknown;
-            };
-        };
-        /** ToolState */
-        ToolState: {
-            /** Enabled */
-            enabled: boolean;
         };
         /** TriggerRequest */
         TriggerRequest: {
@@ -8737,116 +8473,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CsrfResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    catalog_api_v1_catalog_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CatalogResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -10083,686 +9709,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TuningRun"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    list_chat_api_v1_chat_sessions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatSessions"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    new_chat_api_v1_chat_sessions_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmptyRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatSession"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    delete_chat_api_v1_chat_sessions__session_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatSession"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    rename_chat_api_v1_chat_sessions__session_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatSessionRename"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatSession"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    list_chat_messages_api_v1_chat_sessions__session_id__messages_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatMessages"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    send_chat_api_v1_chat_sessions__session_id__messages_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatTurn"];
                 };
             };
             /** @description Unauthorized */
@@ -14930,7 +13876,7 @@ export interface operations {
             };
         };
     };
-    list_tools_api_v1_tools_get: {
+    storage_usage_api_v1_storage_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -14945,7 +13891,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ToolList"];
+                    "application/json": components["schemas"]["StorageUsage"];
                 };
             };
             /** @description Unauthorized */
@@ -15040,18 +13986,132 @@ export interface operations {
             };
         };
     };
-    update_tool_api_v1_tools__tool__patch: {
+    stored_files_api_v1_storage_files_get: {
+        parameters: {
+            query?: {
+                origin?: "all" | "uploaded" | "generated";
+                sort?: "recent" | "size";
+                search?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoragePage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_files_api_v1_storage_delete_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                tool: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ToolState"];
+                "application/json": components["schemas"]["StorageDelete"];
             };
         };
         responses: {
@@ -15061,7 +14121,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ToolInfo"];
+                    "application/json": unknown;
                 };
             };
             /** @description Unauthorized */
@@ -15963,7 +15023,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OfficeMessages"];
+                    "application/json": components["schemas"]["ConversationMessages"];
                 };
             };
             /** @description Unauthorized */
@@ -16070,120 +15130,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MessageCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExecutionInfo"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    run_tool_api_v1_tool_executions_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ToolRun"];
             };
         };
         responses: {
@@ -16642,122 +15588,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionInfo"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Method Not Allowed */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Content Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    internal_tool_internal_v1_office__tool__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tool: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InternalOfficeCall"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Unauthorized */

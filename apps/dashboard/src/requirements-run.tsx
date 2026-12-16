@@ -1,5 +1,5 @@
 import {useEffect, useState, type CSSProperties} from 'react';
-import type {Schema} from './office-api';
+import type {Schema} from './workpal-api';
 
 type Run=Schema['CardRun'];
 const legacyPhases=['资料准备','专业提取','问题补全','交叉复核','生成 Word'];

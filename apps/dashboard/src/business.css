@@ -1,5 +1,5 @@
 /* Business workspaces share the department workspace frame and design tokens. */
-.office-root .of-content.of-business-content {
+.workpal-root .of-content.of-business-content {
   display: flex;
   padding: 0;
   overflow: hidden;

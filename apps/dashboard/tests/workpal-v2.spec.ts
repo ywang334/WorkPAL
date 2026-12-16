@@ -9,8 +9,9 @@ test('最近会话的本轮 Skill、行间记录和代码块在刷新后仍然�
   await expect(input).toHaveAttribute('placeholder','询问 WorkPAL');
   await page.getByRole('button',{name:'添加文件或 Skill'}).click();
   await page.getByRole('button',{name:'选择 Skill',exact:true}).click();
-  await page.getByRole('searchbox',{name:'搜索 Skill'}).fill('材料完整性');
-  await page.getByRole('button',{name:'材料完整性检查',exact:true}).click();
+  await expect(page.locator('.wp-skill-list')).not.toContainText('材料完整性检查');
+  await page.getByRole('searchbox',{name:'搜索 Skill'}).fill('PDF');
+  await page.getByRole('button',{name:'PDF 文档',exact:true}).click();
   await input.fill('第一轮\n\n```js\n1 + 2\n```');
   await expect(input).toHaveAttribute('placeholder','');
   await input.press('Control+Enter');
@@ -22,7 +23,8 @@ test('最近会话的本轮 Skill、行间记录和代码块在刷新后仍然�
   await expect(page.locator('article.user + article.assistant + .wp-turn-finished')).toHaveCount(2,{timeout:20000});
   await expect(page.locator('.wp-used-skill')).toHaveCount(1, {timeout: 20000});
   await page.locator('.wp-progress').first().click();
-  await expect(page.locator('.wp-steps')).toContainText('材料完整性检查');
+  await expect(page.locator('.wp-used-skill')).toContainText('PDF 文档');
+  await expect(page.locator('.wp-steps')).toContainText('已加载文档技能 · pdf');
   await expect(page.locator('.wp-code header')).toContainText('js');
   const row=page.locator('.wp-recent-row.active');
   await row.hover();
@@ -56,31 +58,7 @@ test('最近会话的本轮 Skill、行间记录和代码块在刷新后仍然�
   await expect(page.locator('.wp-recent-title').filter({hasText:'临时验收会话'})).toHaveCount(0);
 });
 
-test('加号支持搜索和多选工具，选择仅对本轮生效', async ({page, request}) => {
-  await page.context().addCookies((await loginForBrowser(request)).cookies);
-  await page.goto('/');
-  await page.getByRole('button', {name: /添加文件或 Skill/}).click();
-  await page.getByRole('button', {name: '选择工具', exact: true}).click();
-  const picker = page.getByRole('dialog', {name: '选择本轮工具'});
-  await picker.getByRole('searchbox').fill('计算');
-  for (const name of ['数值与统计计算', '日期计算']) {
-    const choice = picker.getByRole('button', {name, exact: true});
-    await choice.click();
-    await expect(choice).toHaveAttribute('aria-pressed', 'true');
-  }
-  await picker.getByRole('button', {name: '完成选择'}).click();
-  await page.getByRole('button', {name: '移除工具 日期计算'}).click();
-  await page.getByRole('textbox', {name: '任务要求'}).fill('核算本轮记录');
-  const sent = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/messages'));
-  await page.getByRole('button', {name: '发送消息'}).click();
-  expect((await sent).postDataJSON().tool_ids).toEqual(['calculate']);
-  await expect(page.locator('article.assistant')).toHaveCount(1, {timeout: 20000});
-  await page.reload();
-  await expect(page.locator('article.user')).toContainText('数值与统计计算');
-  await expect(page.getByRole('button', {name: '移除工具 数值与统计计算'})).toHaveCount(0);
-});
-
-test('窄屏工具选择完整可见，搜索回车不发送，切回桌面保留侧栏偏好',async({page,request})=>{
+test('窄屏 Skill 选择完整可见，搜索回车不发送，切回桌面保留侧栏偏好',async({page,request})=>{
   await page.context().addCookies((await loginForBrowser(request)).cookies);
   await page.goto('/');
   const field=page.getByRole('textbox',{name:'任务要求'});
@@ -93,15 +71,12 @@ test('窄屏工具选择完整可见，搜索回车不发送，切回桌面保�
   await expect(field).toHaveValue(/保留原意/);
   await field.fill('保留草稿');
   await page.locator('.wp-add').click();
-  await page.getByRole('button',{name:'选择工具',exact:true}).click();
-  const picker=page.getByRole('dialog',{name:'选择本轮工具'});
-  const finish=picker.getByRole('button',{name:'完成选择'});
-  await expect(finish).toBeVisible();
-  const rect=await finish.boundingBox();
-  expect(rect!.y+rect!.height).toBeLessThanOrEqual(568);
-  await picker.getByRole('searchbox').fill('日期');
+  await page.getByRole('button',{name:'选择 Skill',exact:true}).click();
+  const picker=page.getByRole('dialog',{name:'选择本轮 Skill'});
+  await expect(picker).toBeVisible();
+  await picker.getByRole('searchbox').fill('材料');
   await picker.getByRole('searchbox').press('Enter');
-  await finish.click();
+  await page.keyboard.press('Escape');
   await expect(field).toHaveValue('保留草稿');
   await expect(page.locator('.wp-home')).toBeVisible();
   await page.setViewportSize({width:1280,height:800});
@@ -138,43 +113,6 @@ test('批量上传部分失败后保留成功文件，可粘贴补充附件和�
   expect((await sent).postDataJSON().attachment_ids).toHaveLength(2);
   await expect(page.locator('article.user')).toContainText('补充.txt');
   await expect(page.locator('.wp-turn-finished')).toHaveCount(1,{timeout:20000});
-});
-
-test('工具拖入文件时拦截不匹配的格式，正确格式可继续设置',async({page,request})=>{
-  await page.context().addCookies((await loginForBrowser(request)).cookies);
-  await page.goto('/#tools/clean_table');
-  let uploads=0;
-  page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/files'))uploads++;});
-  const form=page.locator('.of-tool-form');
-  const drop=(name:string)=>form.locator('.wp-drop-area').evaluate((el,filename)=>{
-    const data=new DataTransfer();
-    data.items.add(new File(['名称,数量\n甲,1\n'],filename,{type:'text/csv'}));
-    el.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
-  },name);
-  await drop('记录.txt');
-  await expect(page.getByRole('alert')).toContainText('格式不匹配');
-  expect(uploads).toBe(0);
-  await drop('记录.csv');
-  await expect(form.locator('option:checked')).toContainText('记录.csv');
-  expect(uploads).toBe(1);
-  await form.getByRole('button',{name:'下一步'}).click();
-  await expect(form.getByRole('button',{name:'开始处理'})).toBeVisible();
-});
-
-test('工具页启停入口和返回同排，恢复工具后保留原有输入',async({page,request})=>{
-  await page.setViewportSize({width:320,height:568});
-  await page.context().addCookies((await loginForBrowser(request)).cookies);
-  await page.goto('/#tools/calculate');
-  const back=page.getByRole('button',{name:'返回工具中心'});
-  const disable=page.getByRole('button',{name:'停用工具'});
-  const field=page.getByLabel('计算表达式');
-  await field.fill('3+5');
-  const [a,b]=await Promise.all([back.boundingBox(),disable.boundingBox()]);
-  expect(Math.abs(a!.y-b!.y)).toBeLessThan(6);
-  await disable.click();
-  await page.getByRole('button',{name:'启用工具'}).click();
-  await expect(disable).toBeEnabled();
-  await expect(field).toHaveValue('3+5');
 });
 
 test('切到新聊天立即解除旧请求的等待状态，迟到的失败不影响新草稿',async({page,request})=>{

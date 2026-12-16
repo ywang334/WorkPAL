@@ -61,3 +61,64 @@ def test_upgrade_v5_and_backup_restore_accounts_and_files(tmp_path):
         assert path.read_text(encoding="utf-8") == "私有附件内容"
     finally:
         db.close()
+
+
+def test_automatic_skill_removal_keeps_private_agent_references(tmp_path):
+    from packages.adapters.platform_store import resources, versions
+
+    for referenced in (True, False):
+        root = tmp_path / str(referenced)
+        root.mkdir()
+        engine = create_engine("sqlite:///" + str(root / "demo.db"))
+        config = Config()
+        config.set_main_option(
+            "script_location", str(Path(__file__).resolve().parents[1] / "migrations")
+        )
+        config.attributes["engine"] = engine
+        command.upgrade(config, "0013")
+        skill = "builtin-skill-general-assistant"
+        with engine.begin() as c:
+
+            def create(key, kind, builtin, data):
+                c.execute(
+                    resources.insert().values(
+                        id=key,
+                        owner_id="admin",
+                        kind=kind,
+                        draft=data,
+                        published_version=1,
+                        builtin=builtin,
+                        visibility="public" if builtin else "private",
+                        archived=False,
+                        created_at=now(),
+                    )
+                )
+                c.execute(
+                    versions.insert().values(
+                        resource_id=key, version=1, content=data, created_at=now()
+                    )
+                )
+
+            create(skill, "skill", True, {"title": "sample"})
+            config_data = {"skills": [{"id": skill, "version": 1}]}
+            create("builtin-agent-general-assistant", "agent", True, config_data)
+            if referenced:
+                create("custom", "agent", False, config_data)
+        command.upgrade(config, "head")
+        with engine.connect() as c:
+            assert (
+                bool(c.execute(select(resources).where(resources.c.id == skill)).first())
+                == referenced
+            )
+            assert (
+                bool(c.execute(select(versions).where(versions.c.resource_id == skill)).first())
+                == referenced
+            )
+            if referenced:
+                assert (
+                    c.execute(
+                        select(resources.c.draft).where(resources.c.id == "custom")
+                    ).scalar_one()
+                    == config_data
+                )
+        engine.dispose()

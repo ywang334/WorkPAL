@@ -1,6 +1,6 @@
 # Site settings and state
 /workpal.json
-/.model-services.json
+/opencode.json
 .env
 .env.*
 !.env.example
@@ -14,7 +14,7 @@
 /release/
 /deploy/runtime/
 /.backup-*/
-/.workpal-upgrade-*/
+/.install-*/
 
 # Offline third-party binaries and dependencies
 /bin/opencode
@@ -28,6 +28,13 @@
 /runtime/sandbox/python/
 /runtime/sandbox/bwrap
 /runtime/sandbox/*.so*
+/runtime/sandbox/mpl/fontlist-*.json
+/runtime/sandbox/documents/
+/runtime/sandbox/document-tools/usr/
+/runtime/sandbox/document-tools/etc/
+/runtime/sandbox/document-tools/python/
+/runtime/sandbox/document-tools/SHA256SUMS
+/runtime/sandbox/node/node
 /runtime/sandbox/sources/*
 !/runtime/sandbox/sources/BUILD.txt
 

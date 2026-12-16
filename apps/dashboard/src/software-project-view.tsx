@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import {officeApi, type Schema} from './office-api';
+import {workpalApi, type Schema} from './workpal-api';
 
 type ProjectFile = Schema['SoftwareProjectFile'];
 type Preview = Schema['SoftwareFilePreview'];
@@ -82,7 +82,7 @@ export function SoftwareProjectView({version}: {version: Schema['SoftwareVersion
 
   useEffect(() => {
     let alive = true;
-    officeApi<Schema['SoftwareProjectFiles']>(`${base}/files`).then(value => {
+    workpalApi<Schema['SoftwareProjectFiles']>(`${base}/files`).then(value => {
       if (alive) setManifest(value);
     }).catch(() => { if (alive) setManifestError(true); });
     return () => { alive = false; };
@@ -91,7 +91,7 @@ export function SoftwareProjectView({version}: {version: Schema['SoftwareVersion
   useEffect(() => {
     if (!path || inline !== undefined || isReadme) return;
     let alive = true;
-    officeApi<Preview>(`${base}/file-preview?path=${encodeURIComponent(path)}`).then(preview => {
+    workpalApi<Preview>(`${base}/file-preview?path=${encodeURIComponent(path)}`).then(preview => {
       if (alive) setLoaded({path, preview});
     }).catch(() => { if (alive) setLoaded({path}); });
     return () => { alive = false; };

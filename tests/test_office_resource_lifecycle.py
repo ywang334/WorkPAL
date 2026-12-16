@@ -11,6 +11,7 @@ from packages.adapters.platform_store import resources, versions
 from packages.domain.core import DomainError
 from tests.test_office_platform import headers, register, wait_execution
 from tests.test_office_platform import office as office_fixture
+from tests.workspace import sample_turn
 
 office = office_fixture
 
@@ -30,7 +31,6 @@ def pair(client, public=True):
             "title": "生命周期技能",
             "description": "导出用户文本",
             "instructions": "按要求导出文本",
-            "tools": ["export_text"],
             "visibility": visibility,
             "publish": True,
         },
@@ -160,19 +160,18 @@ def test_archiving_or_revoking_sharing_blocks_other_users_and_inflight_calls(
     started, release = threading.Event(), threading.Event()
     blocked = []
 
-    async def pending(snapshot, history, files, token, on_session):
+    async def pending(snapshot, message, files, token, on_session):
         started.set()
         while not release.is_set():
             await asyncio.sleep(0.01)
         try:
-            await app.state.office.call(
-                token, "export_text", {"content": "不能导出", "filename": "不能生成.txt"}
+            await sample_turn(app.state.chat, token, "run_python", {"code":"open('不能生成.txt','w').write('不能导出')"}
             )
         except DomainError as exc:
             blocked.append(exc.code)
         return "旧权限下的答复也不能提交。"
 
-    app.state.client.office_chat = pending
+    app.state.client.chat_turn = pending
     response = member.post(
         f"/api/v1/conversations/{task['id']}/messages",
         json={"content": "开始任务"},
@@ -238,16 +237,15 @@ def test_delete_protects_dependencies_active_runs_and_history(office):
     task = conversation(owner, agent)
     started, release = threading.Event(), threading.Event()
 
-    async def produce(snapshot, history, files, token, on_session):
+    async def produce(snapshot, message, files, token, on_session):
         started.set()
         while not release.is_set():
             await asyncio.sleep(0.01)
-        await app.state.office.call(
-            token, "export_text", {"content": "必须保留的旧文件", "filename": "历史文件.txt"}
+        await sample_turn(app.state.chat, token, "run_python", {"code":"open('历史文件.txt','w').write('必须保留的旧文件')"}
         )
         return "已生成文件。"
 
-    app.state.client.office_chat = produce
+    app.state.client.chat_turn = produce
     execution = owner.post(
         f"/api/v1/conversations/{task['id']}/messages",
         json={"content": "保留历史内容"},
@@ -284,7 +282,7 @@ def test_delete_protects_dependencies_active_runs_and_history(office):
     )
     assert member.get(messages_url).status_code == 404 and member.get(file_url).status_code == 404
     for kind, resource_id in [
-        ("skills", "builtin-skill-general-assistant"),
+        ("skills", "builtin-skill-docx"),
         ("agents", "builtin-agent-general-assistant"),
     ]:
         assert (
@@ -294,7 +292,7 @@ def test_delete_protects_dependencies_active_runs_and_history(office):
 
 
 def test_deleted_resources_are_not_resurrected_by_retry_or_legacy_import(office, tmp_path):
-    from packages.adapters.office_resources import ResourceService
+    from packages.adapters.resource_library import ResourceService
 
     app, owner = office
     body = {"title": "删除后不能重试重建", "description": "说明", "instructions": "步骤"}

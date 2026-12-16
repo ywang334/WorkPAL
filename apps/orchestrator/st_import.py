@@ -36,8 +36,8 @@ async def import_project(uploads):
                     stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                     cwd=str(Path(__file__).resolve().parents[2]))
                 try:
-                    raw, _ = await asyncio.wait_for(process.communicate(json.dumps(dict(tool='extract_archive', arguments={},
-                        paths={'file_id':str(path)}, output=str(out))).encode()), tool_seconds("extract_archive"))
+                    raw, _ = await asyncio.wait_for(process.communicate(json.dumps(dict(tool='_project_import', arguments={},
+                        paths={'file_id':str(path)}, output=str(out))).encode()), tool_seconds())
                 except (TimeoutError, asyncio.CancelledError):
                     if process.returncode is None:
                         process.kill()
@@ -74,7 +74,7 @@ def install_import_route(app, writer):
     @app.post('/api/v1/st-project/import', response_model=STProjectImport)
     async def import_source(files: list[UploadFile], auth=Depends(writer)):
         try:
-            if len(files) > configuration()["workflows"]["st_files"]:
+            if len(files) > configuration()["engineering"]["st_files"]:
                 raise DomainError('ST_IMPORT_TOO_LARGE', '文件数量超过站点上限，请分批导入', 422)
             return await import_project(files)
         except ValidationError as exc:

@@ -17,6 +17,7 @@ from packages.adapters.control_assistants import CONTROL_ASSISTANTS
 from packages.adapters.example import ExampleObservationSource
 from packages.adapters.platform_store import users
 from tests.fakes import FakeClient
+from tests.workspace import sample_turn
 
 ORIGIN = "http://127.0.0.1:18000"
 PASSWORD = "test-password-2026"
@@ -58,42 +59,28 @@ class OfficeTestClient(FakeClient):
 
     engine = None
 
-    async def office_chat(self, snapshot, history, files, token, on_session):
+    async def chat_turn(self, snapshot, message, files, token, on_session):
         on_session("ses_office_test")
+        assert "编写周报" in snapshot["content"]["instructions"]
+        assert not snapshot["skills"]
         source = next(f["id"] for f in files if f["name"] == "工作记录.xlsx")
-        await self.engine.call(token, "read_table", {"file_id": source})
-        validation = await self.engine.call(
-            token,
-            "validate_table",
-            {
-                "file_id": source,
-                "rules": [
-                    {"column": "人员", "required": True},
-                    {"column": "工时", "type": "number", "minimum": 0.0},
-                ],
-            },
-        )
-        assert validation["valid"]
-        summary = await self.engine.call(
-            token,
-            "transform_table",
-            {
-                "file_id": source,
-                "operation": "group",
-                "columns": ["人员"],
-                "aggregations": {"工时": "sum"},
-            },
-        )
-        report = await self.engine.call(
-            token,
-            "generate_document",
-            {
-                "title": "部门周报",
-                "paragraphs": ["工作统计已核对。"],
-                "table_file_id": summary["files"][0]["id"],
-                "filename": "部门周报.docx",
-            },
-        )
+        report = await sample_turn(self.engine, token, "run_python", {
+            "file_ids":[source],
+            "code": """
+from docx import Document
+import openpyxl
+sheet=openpyxl.load_workbook(inputs[0]).active
+hours={}
+for name, number in list(sheet.values)[1:]:
+    hours[name]=hours.get(name,0)+number
+doc=Document()
+doc.add_heading("部门周报")
+t=doc.add_table(rows=1,cols=2)
+for name, number in hours.items():
+    a,b=t.add_row().cells
+    a.text,b.text=name,str(number)
+doc.save("部门周报.docx")
+"""})
         return "已根据工作记录完成汇总并生成周报。" + report["files"][0]["name"]
 
 
@@ -107,13 +94,13 @@ def office(tmp_path):
     )
     with TestClient(app) as client:
         app.state.platform.initialize_admin("admin", "管理员", PASSWORD)
-        model.engine = app.state.office
+        model.engine = app.state.chat
         login(client)
         yield app, client
 
 
 def wait_execution(client, execution_id):
-    for _ in range(200):
+    for _ in range(600):
         response = client.get("/api/v1/executions/" + execution_id)
         assert response.status_code == 200, response.text
         value = response.json()
@@ -135,12 +122,6 @@ def test_auth_registration_csrf_reset_and_isolation(office):
     assert bob.get("/api/v1/agents").status_code == 401
     bob_user = register(bob, "bob")
     assert bob.get("/api/v1/agents").status_code == 200
-    assert (
-        bob.patch(
-            "/api/v1/tools/calculate", json={"enabled": False}, headers=headers(bob)
-        ).status_code
-        == 403
-    )
     assert bob.post("/api/v1/auth/logout").status_code == 403
     changed = alice.patch(
         "/api/v1/admin/users/" + bob_user["id"],
@@ -172,42 +153,50 @@ def test_auth_registration_csrf_reset_and_isolation(office):
         assert c.execute(select(users.c.password_hash)).scalars().first().startswith("scrypt$")
 
 
-def test_private_files_and_direct_tools(office):
+def submit_agent(client, *, json, headers):
+    """Submit a real chat turn. Only model choice is scripted in this fixture."""
+    from packages.contracts.common import uid
+    from tests.test_office_conversion_review import conversation
+
+    key = headers["Idempotency-Key"]
+    if not hasattr(client, "_turns"):
+        client._turns = {}
+    if key not in client._turns:
+        client._turns[key] = conversation(client)
+    args = json["arguments"]
+    ids = list(args.get("file_ids", []))
+    ids.extend(v for k, v in args.items() if k.endswith("file_id") and v)
+    observed = {}
+
+    async def agent(snapshot, message, files, token, on_session):
+        on_session(snapshot["_native"].get("session_id") or "ses_" + uid())
+        observed.update(await sample_turn(client.app.state.chat, token, json["tool"], args))
+        return "已查看工具返回结果。"
+
+    client.app.state.client.chat_turn = agent
+    reply = client.post(f"/api/v1/conversations/{client._turns[key]}/messages", headers=headers,
+        json={"content": "执行本轮操作", "attachment_ids": list(dict.fromkeys(ids))})
+    reply.observed = observed
+    return reply
+
+
+def test_private_files_and_agent_tools(office):
     app, alice = office
     bob = TestClient(app)
     register(bob, "bob")
     file = upload(alice)
     assert bob.get(file["download_url"]).status_code == 404
-    response = bob.post(
-        "/api/v1/tool-executions",
-        json={"tool": "read_table", "arguments": {"file_id": file["id"]}},
+    response = submit_agent(bob,
+        json={"tool": "run_python", "arguments": {"code":"print(1)", "file_ids":[file["id"]]}},
         headers=headers(bob),
     )
     assert response.status_code == 404
-    body = {
-        "tool": "transform_table",
-        "arguments": {
-            "file_id": file["id"],
-            "operation": "group",
-            "columns": ["name"],
-            "aggregations": {"hours": "sum"},
-        },
-    }
-    response = alice.post(
-        "/api/v1/tool-executions", json=body, headers=headers(alice, "group-once")
-    )
-    assert response.status_code == 202, response.text
-    execution = wait_execution(alice, response.json()["id"])
-    assert execution["status"] == "succeeded", execution
-    result = execution["files"][0]
-    data = alice.get(result["download_url"]).content
-    workbook = openpyxl.load_workbook(io.BytesIO(data), data_only=True)
-    assert list(workbook.active.values) == [("name", "hours_sum"), ("A", 5), ("B", 4)]
-    workbook.close()
-    replay = alice.post("/api/v1/tool-executions", json=body, headers=headers(alice, "group-once"))
-    assert replay.json()["id"] == execution["id"]
-    assert bob.get("/api/v1/executions/" + execution["id"]).status_code == 404
-    assert bob.get(result["download_url"]).status_code == 404
+    body = {"tool":"run_python", "arguments":{"file_ids":[file["id"]], "code":"open('copy.csv','wb').write(open(inputs[0],'rb').read())"}}
+    r=submit_agent(alice,json=body, headers=headers(alice,"once"))
+    done=wait_execution(alice,r.json()["id"])
+    assert done["status"]=="succeeded"
+    assert alice.get(done["files"][0]["download_url"]).content==alice.get(file["download_url"]).content
+    assert submit_agent(alice,json=body,headers=headers(alice,"once")).json()["id"]==r.json()["id"]
 
 
 def test_skill_releases_and_public_use(office):
@@ -218,7 +207,6 @@ def test_skill_releases_and_public_use(office):
         "title": "本部门流程",
         "description": "流程说明",
         "instructions": "读取文件并整理",
-        "tools": ["read_document"],
     }
     skill = alice.post("/api/v1/skills", json=body, headers=headers(alice)).json()
     sid = skill["id"]
@@ -250,7 +238,7 @@ def test_skill_releases_and_public_use(office):
         },
         headers=headers(bob),
     ).json()
-    assert agent["content"]["tools"] == ["read_document"]
+    assert "tools" not in agent["content"]
     aid = agent["id"]
     assert bob.post(f"/api/v1/agents/{aid}/publish", headers=headers(bob)).status_code == 200
     assert (
@@ -315,7 +303,7 @@ def test_real_xlsx_to_docx_and_followup(office):
     assert response.status_code == 202, response.text
     execution = wait_execution(client, response.json()["id"])
     assert execution["status"] == "succeeded", execution
-    assert any("已加载 Skill" in e["label"] for e in execution["events"])
+    assert all("已加载 Skill" not in e["label"] for e in execution["events"])
     docx = next(f for f in execution["files"] if f["name"].endswith(".docx"))
     document = Document(io.BytesIO(client.get(docx["download_url"]).content))
     assert "部门周报" in [p.text for p in document.paragraphs]
@@ -343,148 +331,33 @@ def test_invalid_files_parameters_and_numeric_sandbox(office):
         ).status_code
         == 422
     )
-    response = client.post(
-        "/api/v1/tool-executions",
-        json={"tool": "calculate", "arguments": {"expression": "__import__('os').listdir('/')"}},
-        headers=headers(client),
-    )
-    result = wait_execution(client, response.json()["id"])
-    assert result["status"] == "failed"
-    response = client.post(
-        "/api/v1/tool-executions",
-        json={"tool": "calculate", "arguments": {"expression": "mean([2,4,6]) + 1"}},
-        headers=headers(client),
-    )
-    assert wait_execution(client, response.json()["id"])["result"]["value"] == 5
 
 
-def test_unverified_artifact_claim_cannot_complete_a_task(office):
-    app, client = office
-
-    async def hallucination(snapshot, history, files, token, on_session):
-        return "已使用原工作记录重新生成新的周报文件，下载：https://example.invalid/fake.docx"
-
-    app.state.client.office_chat = hallucination
-    conversation = client.post(
-        "/api/v1/conversations",
-        json={"agent_id": "builtin-agent-weekly-report"},
-        headers=headers(client),
-    ).json()
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages",
-        json={"content": "请再生成一份周报"},
-        headers=headers(client),
-    )
-    result = wait_execution(client, response.json()["id"])
-    assert result["status"] == "failed"
-    assert not result["files"]
-    assert "未登记真实产物" in result["error"]
-    messages = client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"]
-    assert [m["role"] for m in messages] == ["user"]
-
-
-def test_registered_files_replace_model_download_links():
-    from types import SimpleNamespace
-
-    from apps.orchestrator.office import verified_reply
-
-    reply = verified_reply(
-        "文档已生成，请下载 https://example.invalid/invented.docx?signature=fake",
-        [SimpleNamespace(name="实际周报.docx")],
-    )
-    assert "实际周报.docx" in reply and "https://" not in reply
-    assert verified_reply("请先上传工作记录，再生成周报。", []) == "请先上传工作记录，再生成周报。"
-    assert verified_reply("已读取文件，下面是分析结论。", []) == "已读取文件，下面是分析结论。"
-
-
-def test_document_content_preserves_body_and_markdown_blocks(office):
-    _, client = office
-    response = client.post(
-        "/api/v1/tool-executions",
-        json={"tool": "generate_document", "arguments": {
-            "title": "内容总结", "filename": "总结.md",
-            "content": "# 主题\n\n这是第一段实际正文。\n\n## 要点\n\n- 要点一\n- 要点二\n\n1. 执行一步\n\n| 人员 | 工时 |\n|---|---|\n| 张三 | 5 |\n\n这是最后一段。",
-        }},
-        headers=headers(client),
-    )
-    assert response.status_code == 202, response.text
-    execution = wait_execution(client, response.json()["id"])
-    assert execution["status"] == "succeeded", execution
-    file = execution["files"][0]
-    assert file["name"] == "总结.docx"
-    doc = Document(io.BytesIO(client.get(file["download_url"]).content))
-    assert "这是第一段实际正文。" in [p.text for p in doc.paragraphs]
-    assert "这是最后一段。" in [p.text for p in doc.paragraphs]
-    assert any(p.style.name == "List Bullet" and p.text == "要点一" for p in doc.paragraphs)
-    assert [[c.text for c in row.cells] for row in doc.tables[0].rows] == [["人员", "工时"], ["张三", "5"]]
-    assert execution["result"]["body_characters"] > 20
-
-
-@pytest.mark.parametrize("arguments", [
-    {"title": "只有标题"},
-    {"title": "空格正文", "content": " \n\t ", "paragraphs": [" "]},
-    {"title": "空段落", "sections": [{"kind": "paragraph", "text": " "}]},
-    {"title": "空表格", "sections": [{"kind": "table", "rows": [[None, " "]]}]},
+@pytest.mark.parametrize("text", [
+    "上次已生成文件，这次只讨论原理。",
+    "参考 https://example.org/guide.pdf",
+    "示例句子是“已成功导出 Excel”。",
 ])
-def test_title_only_document_is_rejected_before_execution(office, arguments):
+def test_public_answer_is_preserved_without_creating_a_file_card(office, text):
+    from tests.test_office_conversion_review import conversation, turn
+
     app, client = office
-    response = client.post(
-        "/api/v1/tool-executions",
-        json={"tool": "generate_document", "arguments": arguments},
-        headers=headers(client),
-    )
-    assert response.status_code == 422
-    assert "Word 正文不能为空" in response.json()["error"]["message"]
-    from packages.adapters.platform_store import files
 
-    with app.state.db.engine.connect() as c:
-        assert not c.execute(select(files)).first()
+    async def reply(*args):
+        return text
 
-
-@pytest.mark.parametrize("body", ["", "这是模板中的实际正文。"])
-def test_template_document_requires_actual_body(office, body):
-    _, client = office
-    doc = Document()
-    doc.add_heading("模板标题", 0)
-    if body:
-        doc.add_paragraph(body)
-    buffer = io.BytesIO()
-    doc.save(buffer)
-    file = upload(client, "模板.docx", buffer.getvalue())
-    response = client.post(
-        "/api/v1/tool-executions",
-        json={"tool": "generate_document", "arguments": {"title": "总结", "template_file_id": file["id"]}},
-        headers=headers(client),
-    )
-    result = wait_execution(client, response.json()["id"])
-    if body:
-        assert result["status"] == "succeeded", result
-        repaired = Document(io.BytesIO(client.get(result["files"][0]["download_url"]).content))
-        assert body in [p.text for p in repaired.paragraphs]
-    else:
-        assert result["status"] == "failed" and not result["files"]
-        assert "Word 正文为空" in result["error"]
+    app.state.client.chat_turn = reply
+    cid = conversation(client)
+    result = turn(client, cid, "发送示例")
+    assert result["result"] == {"message":text} and not result["files"]
+    response = client.get(f"/api/v1/conversations/{cid}/messages").json()["items"][-1]
+    assert response["content"] == text and not response["files"]
 
 
-def test_scope_cannot_access_other_task_file(office):
-    app, client = office
-    file = upload(client)
-    token = "invalid-capability"
-    response = client.post(
-        "/internal/v1/office/read_table",
-        json={"context_token": token, "arguments": {"file_id": file["id"]}},
-    )
-    assert response.status_code == 403
-
-    # Even possession of the service credential is insufficient without a task capability.
-    app.state.platform_service_token = "service-test-credential"
-    response = client.post(
-        "/internal/v1/office/read_table",
-        json={"context_token": token, "arguments": {"file_id": file["id"]}},
-        headers={"X-MCP-Service-Token": "service-test-credential"},
-    )
-    assert response.status_code == 403
-
+def test_host_has_no_tool_endpoints(office):
+    _, client=office
+    assert client.get("/api/v1/tools").status_code==404
+    assert client.post("/internal/v1/assistant/tools/run_python",json={}).status_code==404
 
 
 def test_upload_replay_and_conflict(office):
@@ -504,7 +377,7 @@ def test_upload_replay_and_conflict(office):
     assert conflict.status_code == 409
 
 
-def test_office_cancel_and_queue_survives(tmp_path):
+def test_office_cancel_and_queue_survives(tmp_path, monkeypatch):
     import asyncio
 
     app = create_app(
@@ -515,24 +388,26 @@ def test_office_cancel_and_queue_survives(tmp_path):
     with TestClient(app) as client:
         app.state.platform.initialize_admin("admin", "管理员", PASSWORD)
         login(client)
-        original = app.state.office.runner.run
+        from tests import workspace
+        original = workspace.execute_sample
         stopped = []
+        started = []
 
         async def delayed(*args, **kwargs):
+            started.append(True)
             try:
                 await asyncio.sleep(30)
             finally:
                 stopped.append(True)
 
-        app.state.office.runner.run = delayed
-        response = client.post(
-            "/api/v1/tool-executions",
-            json={"tool": "calculate", "arguments": {"expression": "1+1"}},
+        monkeypatch.setattr(workspace, "execute_sample", delayed)
+        response = submit_agent(client,
+            json={"tool": "run_python", "arguments": {"code": "print(1+1)"}},
             headers=headers(client),
         )
         execution_id = response.json()["id"]
         for _ in range(50):
-            if client.get("/api/v1/executions/" + execution_id).json()["status"] == "running":
+            if started:
                 break
             time.sleep(0.02)
         response = client.post(f"/api/v1/executions/{execution_id}/cancel", headers=headers(client))
@@ -542,20 +417,17 @@ def test_office_cancel_and_queue_survives(tmp_path):
                 break
             time.sleep(0.02)
         assert stopped
-        app.state.office.runner.run = original
-        response = client.post(
-            "/api/v1/tool-executions",
-            json={"tool": "calculate", "arguments": {"expression": "6*7"}},
+        monkeypatch.setattr(workspace, "execute_sample", original)
+        response = submit_agent(client,
+            json={"tool": "run_python", "arguments": {"code": "print(6*7)"}},
             headers=headers(client),
         )
         result = wait_execution(client, response.json()["id"])
-        assert result["status"] == "succeeded" and result["result"]["value"] == 42
+        assert result["status"] == "succeeded" and response.observed["stdout"].strip() == "42"
 
 
 def test_office_restart_and_valid_scope_file_boundary(tmp_path):
-    import hashlib
-
-    from apps.orchestrator.office import OfficeEngine
+    from apps.orchestrator.chat_service import ChatService
     from packages.domain.core import DomainError
 
     app = create_app(Settings(state_dir=tmp_path), client_factory=FakeClient, worker_enabled=False)
@@ -564,41 +436,27 @@ def test_office_restart_and_valid_scope_file_boundary(tmp_path):
         login(client)
         first, second = upload(client), upload(client, "另一份.csv")
         with app.state.db.engine.begin() as c:
-            execution_id = app.state.office.create(
+            execution_id = app.state.chat.create(
                 account["id"],
                 "tool",
                 {"tool": "calculate", "arguments": {"expression": "1"}},
                 None,
                 c,
             )
-        app.state.office.update(execution_id, "running")
-        token = "test-valid-scoped-capability"
-        app.state.office.scopes[hashlib.sha256(token.encode()).hexdigest()] = dict(
-            execution_id=execution_id,
-            agent_id="builtin-agent-general-assistant",
-            version=1,
-            user=account["id"],
-            conversation_id=None,
-            files={first["id"]},
-            tools={"read_table"},
-            expires=time.monotonic() + 60,
-            revoked=False,
-            calls=0,
-            results={},
-        )
+        app.state.chat.update(execution_id, "running")
         with pytest.raises(DomainError) as denied:
             client.portal.call(
-                app.state.office.call, token, "read_table", {"file_id": second["id"]}
+                app.state.chat.files.require, second["id"], account["id"], {first["id"]}
             )
         assert denied.value.code == "FILE_FORBIDDEN"
-        restarted = OfficeEngine(app.state.platform, app.state.client)
+        restarted = ChatService(app.state.platform, app.state.client)
         assert restarted.info(execution_id, account["id"]).status == "interrupted"
         assert not restarted.scopes
 
 
 def test_general_assistant_upgrades_existing_resources_and_keeps_private_history(office):
-    from packages.adapters.office_resources import ResourceService
     from packages.adapters.platform_store import resources, versions
+    from packages.adapters.resource_library import ResourceService
 
     app, client = office
     admin = client.get("/api/v1/auth/me").json()["user"]["id"]
@@ -608,25 +466,10 @@ def test_general_assistant_upgrades_existing_resources_and_keeps_private_history
         for item in client.get("/api/v1/agents").json()["items"]
         if item["id"] != general_id
     }
-    legacy = client.post(
-        "/api/v1/chat/sessions", json={"schema_version": "1.0"}, headers=headers(client)
-    ).json()
-    old_reply = client.post(
-        f"/api/v1/chat/sessions/{legacy['session_id']}/messages",
-        json={"schema_version": "1.0", "message": "这是升级前保存的普通对话"},
-        headers=headers(client),
-    )
-    assert old_reply.status_code == 200
-    old_messages = client.get(f"/api/v1/chat/sessions/{legacy['session_id']}/messages").json()
-    # A deployed office database can already contain all three original assistants.
-    ids = [general_id, "builtin-skill-general-assistant"]
+    ids = [general_id]
     with app.state.db.engine.begin() as c:
         c.execute(versions.delete().where(versions.c.resource_id.in_(ids)))
         c.execute(resources.delete().where(resources.c.id.in_(ids)))
-    disabled = client.patch(
-        "/api/v1/tools/calculate", json={"enabled": False}, headers=headers(client)
-    )
-    assert disabled.status_code == 200
     service = ResourceService(app.state.platform)
     service.seed(admin)
     first = service.get(general_id, admin)
@@ -640,16 +483,14 @@ def test_general_assistant_upgrades_existing_resources_and_keeps_private_history
 
     requests = []
 
-    async def plain_reply(snapshot, history, files, token, on_session):
-        assert snapshot["id"] == general_id and snapshot["skills"]
+    async def plain_reply(snapshot, message, files, token, on_session):
+        assert snapshot["id"] == general_id and not snapshot["skills"]
         assert not files
-        assert all(not name.startswith("industrial") for name in snapshot["content"]["tools"])
-        assert "calculate" not in snapshot["content"]["tools"]
-        requests.append([m["content"] for m in history])
+        requests.append(message["content"])
         on_session("ses_general_test")
         return "可以先明确目的、参与人员和时间安排。"
 
-    app.state.client.office_chat = plain_reply
+    app.state.client.chat_turn = plain_reply
     conversation = client.post(
         "/api/v1/conversations", json={"agent_id": general_id}, headers=headers(client)
     ).json()
@@ -661,27 +502,21 @@ def test_general_assistant_upgrades_existing_resources_and_keeps_private_history
         assert response.status_code == 202
         result = wait_execution(client, response.json()["id"])
         assert result["status"] == "succeeded" and not result["files"]
-    assert len(requests) == 2 and requests[0][0] in requests[1]
-    assert not app.state.client.calls or all(call[0] == "reception" for call in app.state.client.calls)
+    assert requests == ["帮我整理会议议程", "请检查 PID 状态"]
+    assert not app.state.client.calls
     assert not client.get("/api/v1/runs").json()["items"]
     assert not client.get("/api/v1/tuning-runs").json()["items"]
-    assert client.get(f"/api/v1/chat/sessions/{legacy['session_id']}/messages").json() == old_messages
     assert len(client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"]) == 4
     member = TestClient(app)
     register(member, "general-member")
     assert general_id in {r["id"] for r in member.get("/api/v1/agents").json()["items"]}
     assert member.get(f"/api/v1/conversations/{conversation['id']}/messages").status_code == 404
-    assert member.get(f"/api/v1/chat/sessions/{legacy['session_id']}/messages").status_code == 404
-    assert not member.get("/api/v1/chat/sessions").json()["items"]
 
 
 def test_control_assistants_run_without_pipeline_projects(office):
     app, admin = office
     member = TestClient(app)
     register(member, "control-member")
-    assert admin.patch(
-        "/api/v1/tools/calculate", json={"enabled": False}, headers=headers(admin)
-    ).status_code == 200
 
     agents = member.get("/api/v1/agents").json()["items"]
     control = {agent["content"]["title"]: agent for agent in agents
@@ -702,20 +537,17 @@ def test_control_assistants_run_without_pipeline_projects(office):
     source_text = "试验台只有启动命令，未提供运行反馈。"
     attachment = upload(member, "接口说明.txt", source_text.encode())
 
-    async def reply(snapshot, history, files, token, on_session):
+    async def reply(snapshot, message, files, token, on_session):
         on_session("ses_control_test")
         assert snapshot["content"]["title"] == "接口与设备能力评估"
-        assert "全链路时延" in snapshot["skills"][0]["markdown"]
-        assert "calculate" not in snapshot["content"]["tools"]
-        assert history[-1]["content"] == "检查反馈缺项并导出 Markdown"
+        assert "全链路时延" in snapshot["content"]["instructions"]
+        assert not snapshot["skills"]
+        assert message["content"] == "检查反馈缺项并导出 Markdown"
         assert [file["id"] for file in files] == [attachment["id"]]
-        result = await app.state.office.call(token, "read_document", {"file_id": files[0]["id"]})
-        await app.state.office.call(token, "export_text", {
-            "content": result["text"], "filename": "接口核查.md",
-        })
+        await sample_turn(app.state.chat, token, "run_python", {"file_ids":[files[0]["id"]], "code":"open('接口核查.md','wb').write(open(inputs[0],'rb').read())"})
         return "已生成接口核查草稿。"
 
-    app.state.client.office_chat = reply
+    app.state.client.chat_turn = reply
     result = member.post(
         f"/api/v1/conversations/{conversation_id}/messages",
         json={"content": "检查反馈缺项并导出 Markdown", "attachment_ids": [attachment["id"]]},
@@ -731,10 +563,10 @@ def test_control_assistants_run_without_pipeline_projects(office):
     assert member.get("/api/v1/pipeline/tasks").json()["items"] == []
 
 
-def test_control_assistant_releases_keep_previous_skill_bindings(office, monkeypatch):
+def test_control_assistant_releases_keep_previous_instructions(office, monkeypatch):
     app, client = office
     user = client.get("/api/v1/auth/me").json()["user"]["id"]
-    service = app.state.office.resources
+    service = app.state.chat.resources
     agent_id = "builtin-agent-auto-control-logic-design"
     original = service.snapshot(agent_id, None, user)
     service.seed(user)
@@ -745,8 +577,8 @@ def test_control_assistant_releases_keep_previous_skill_bindings(office, monkeyp
     service.seed(user)
     current = service.snapshot(agent_id, None, user)
     assert current["version"] == original["version"] + 1
-    assert current["skills"][0]["version"] == original["skills"][0]["version"] + 1
-    assert "状态转换与恢复表。" in current["skills"][0]["markdown"]
+    assert current["skills"] == original["skills"] == []
+    assert "状态转换与恢复表。" in current["content"]["instructions"]
     assert service.snapshot(agent_id, original["version"], user) == original
     service.seed(user)
     assert service.snapshot(agent_id, None, user) == current
@@ -758,18 +590,21 @@ def test_chat_turn_can_use_a_private_published_skill_once(office):
     register(bob, "othermember")
     skill = alice.post("/api/v1/skills", headers=headers(alice), json={
         "title": "核对标题", "description": "检查本轮标题", "instructions": "核对标题并给出一项建议。",
-        "tools": [], "publish": True,
+        "publish": True,
     }).json()
     ref = {"id": skill["id"], "version": skill["published_version"]}
     assert ref["version"] == 1
     seen = []
 
-    async def reply(snapshot, history, files, token, on_session):
+    async def reply(snapshot, message, files, token, on_session):
         seen.append([(s["id"], s["version"], s["markdown"]) for s in snapshot["skills"]])
         on_session("session")
+        if snapshot["skills"]:
+            page = await app.state.chat.call(token,"read_resource", {"resource":ref["id"]})
+            assert "核对标题" in page["text"]
         return "标题已核对。"
 
-    app.state.client.office_chat = reply
+    app.state.client.chat_turn = reply
 
     def conversation(client):
         return client.post("/api/v1/conversations", headers=headers(client), json={

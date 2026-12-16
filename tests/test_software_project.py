@@ -1,4 +1,5 @@
 import io
+import os
 import zipfile
 from collections import Counter
 from pathlib import Path
@@ -21,7 +22,7 @@ from tests.software_fixtures import SoftwareFakeClient
 from tests.test_api import headers
 from tests.test_software import PREFIX, start, wait
 
-SAMPLE = Path(__file__).resolve().parents[1] / "stages/stages-5/input.docx"
+SAMPLE = Path(os.environ.get("WORKPAL_TEST_FIXTURES", Path(__file__).resolve().parents[1])) / "stages/stages-5/input.docx"
 
 
 def test_targeted_revision_keeps_frozen_port_contract():

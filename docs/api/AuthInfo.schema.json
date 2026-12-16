@@ -47,6 +47,13 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "modules": {
+      "additionalProperties": {
+        "type": "boolean"
+      },
+      "title": "Modules",
+      "type": "object"
+    },
     "default_effort": {
       "default": "medium",
       "enum": [
@@ -79,19 +86,17 @@
       "additionalProperties": {
         "type": "integer"
       },
-      "default": {
-        "file_bytes": 52428800,
-        "attachments": 5
-      },
       "title": "Limits",
       "type": "object"
     }
   },
   "required": [
     "schema_version",
+    "modules",
     "user",
     "csrf_token",
-    "initialized"
+    "initialized",
+    "limits"
   ],
   "title": "AuthInfo",
   "type": "object"

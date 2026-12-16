@@ -16,6 +16,7 @@ current_model = ContextVar("current_model", default=None)
 def model_reference(service):
     return {
         "id": service.id,
+        "endpoint": digest([service.mode, service.connection.base_url]),
         "provider": service.connection.provider,
         "model": service.connection.model,
     }
@@ -53,6 +54,10 @@ def selected_settings(config):
     if not any(
         item.connection.provider == reference["provider"]
         and item.connection.model == reference["model"]
+        and (
+            "endpoint" not in reference
+            or model_reference(item)["endpoint"] == reference["endpoint"]
+        )
         for item in config.model_services
     ):
         raise DomainError(

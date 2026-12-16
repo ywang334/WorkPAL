@@ -42,7 +42,7 @@ def test_download_headers_and_content_are_preserved():
         return httpx.Response(200, content=b"document", headers={
             "Content-Type": "application/octet-stream",
             "Content-Disposition": "attachment; filename*=utf-8''%E6%8A%A5%E5%91%8A.docx",
-            "Cache-Control": "no-store", "X-OpenCode-Demo": "lan-fix-20261014",
+            "Cache-Control": "no-store",
             "X-Internal-Secret": "must-not-leak",
         })
 
@@ -122,9 +122,9 @@ async def test_chunked_body_stops_at_limit_before_upstream(monkeypatch, path, li
 
 def test_chat_accepts_long_messages_up_to_configured_json_limit(monkeypatch):
     settings = configuration()
-    monkeypatch.setitem(settings["chat"], "message_chars", 400000)
-    for name in ("skill_chars", "skill_field_chars", "document_chars"):
-        monkeypatch.setitem(settings["office_limits"], name, 10000)
+    monkeypatch.setitem(settings["transport"], "request_bytes", 400000 * 6 + 65536)
+    for name in ("skill_chars", "skill_field_chars"):
+        monkeypatch.setitem(settings["tools"], name, 10000)
     path = "/api/v1/conversations/abc/messages"
     limit = 400000 * 6 + 65536
     sizes = []
@@ -237,5 +237,5 @@ def test_requirements_uploads_and_long_information_reach_backend_with_limits(sta
         assert client.post(f'/api/v1/{stage}/tasks/example/sources',content=b'x'*100000).status_code==202
         assert client.post(f'/api/v1/{stage}/tasks/example/runs',content=b'x'*65000).status_code==202
         assert received==[(f'/api/v1/{stage}/tasks/example/sources',100000),(f'/api/v1/{stage}/tasks/example/runs',65000)]
-        assert client.post(f'/api/v1/{stage}/tasks/example/sources',content=b'x',headers={'content-length':str(configuration()["workflows"]["source_bytes"] + 1024 * 1024 + 1)}).status_code==413
+        assert client.post(f'/api/v1/{stage}/tasks/example/sources',content=b'x',headers={'content-length':str(configuration()["engineering"]["source_bytes"] + 1024 * 1024 + 1)}).status_code==413
         assert len(received)==2

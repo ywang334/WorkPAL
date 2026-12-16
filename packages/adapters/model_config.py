@@ -1,5 +1,6 @@
-"""Read the private project model once at service startup, shared by both services."""
+"""Read WorkPAL model metadata from the site-owned native OpenCode file."""
 
+import hashlib
 import json
 import os
 import re
@@ -18,22 +19,27 @@ class ProjectModel:
     name: str
     base_url: str
     context_tokens: int
-    extra_body: dict
+    extra_body: dict = field(repr=False)
     api_key: str = field(repr=False)
     provider: str = PROJECT_PROVIDER
-    output_tokens: int = 8192
+    output_tokens: int | None = None
     effort_field: str | None = None
     variants: dict = field(default_factory=dict)
     vision: bool = True
+    api_model: str | None = None
+
+    @property
+    def opencode_output_tokens(self):
+        """OpenCode requires both fields when a custom model declares a context window."""
+        if self.output_tokens is not None:
+            return self.output_tokens
+        # Preserve existing sites with a missing value. Never clamp an explicit model limit.
+        return min(self.context_tokens, max(8192, min(65536, self.context_tokens // 2)))
 
     def effort_variants(self):
         levels = ("low", "medium", "high")
         mapped = {level: {self.effort_field: level} for level in levels} if self.effort_field else {}
         return {**mapped, **self.variants}
-
-    def output_budget(self, baseline):
-        """Keep the stage's text allowance and reserve extra room for reasoning."""
-        return min(self.output_tokens, baseline + max(0, self.output_tokens - 8192))
 
     @property
     def api_key_env(self):
@@ -56,7 +62,7 @@ class ProjectModel:
                             "name": self.name,
                             "attachment": self.vision,
                             "modalities": {"input": ["text", "image"] if self.vision else ["text"], "output": ["text"]},
-                            "limit": {"context": self.context_tokens, "output": self.output_tokens},
+                            "limit": {"context": self.context_tokens, "output": self.opencode_output_tokens},
                             "options": self.extra_body.copy(),
                             "variants": self.effort_variants(),
                         }
@@ -85,11 +91,129 @@ class ModelServices:
         return next(item for item in self.items if item.id == self.default)
 
 
+def opencode_path():
+    """The native file belongs to the site, outside generated role directories."""
+    from packages.workpal import site_path
+
+    return site_path(ROOT).with_name("opencode.json")
+
+
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return result
+
+
+def _resolve_option(value):
+    """Match the native environment references used by private endpoints."""
+    if not isinstance(value, str):
+        raise ValueError()
+    return re.sub(r"\{env:([A-Za-z_][A-Za-z_0-9]*)\}", lambda match: os.environ[match[1]], value)
+
+
+def _service_id(provider, model, single):
+    # Keep installed single-model service IDs for user choices and task bindings.
+    if single and re.fullmatch(r"model-[a-z][a-z0-9-]{0,39}", provider):
+        return provider[6:]
+    return "oc-" + hashlib.sha256(f"{provider}\0{model}".encode()).hexdigest()[:32]
+
+
+def _native_connection(provider, model, definition, options):
+    # Read only the fields used by the UI, ST and engineering. OpenCode itself
+    # reads the complete site file, including options this adapter doesn't know.
+    limits = definition["limit"]
+    context, output = limits["context"], limits["output"]
+    if type(context) is not int or type(output) is not int or not 0 < output <= context:
+        raise ValueError()
+    url = _resolve_option(options.get("baseURL", "")).rstrip("/")
+    if url:
+        address = urlsplit(url)
+        if address.scheme not in ("http", "https") or not address.hostname or address.username or address.password:
+            raise ValueError()
+    key = _resolve_option(options.get("apiKey", ""))
+    variants = definition.get("variants", {})
+    extra = definition.get("options", {})
+    if not isinstance(extra, dict) or not isinstance(variants, dict) or not all(
+        isinstance(item, dict) for item in variants.values()
+    ):
+        raise ValueError()
+    inputs = definition.get("modalities", {}).get("input")
+    vision = "image" in inputs if inputs is not None else definition.get("attachment", False)
+    name = definition.get("name", model)
+    target = definition.get("id", model)
+    if type(vision) is not bool or not all(isinstance(v, str) and v.strip() for v in (model, name, target)):
+        raise ValueError()
+    return ProjectModel(
+        provider=provider,
+        model=model,
+        api_model=target,
+        name=name,
+        base_url=url,
+        api_key=key,
+        context_tokens=context,
+        output_tokens=output,
+        extra_body=extra,
+        variants={k: v for k, v in variants.items() if not v.get("disabled")},
+        vision=vision,
+    )
+
+
+def read_opencode_models(path, access=None):
+    """Read the selectable model directory without writing or normalizing the native file."""
+    access = access or {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
+    except FileNotFoundError:
+        raise ValueError("缺少与 workpal.json 同目录的 opencode.json。") from None
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"opencode.json 第 {exc.lineno} 行第 {exc.colno} 列 JSON 格式错误。") from None
+    except (ValueError, OSError):
+        raise ValueError("无法读取 opencode.json，请检查权限、编码或重复字段。") from None
+
+    try:
+        selected = data["model"]
+        enabled = data.get("enabled_providers")
+        disabled = data.get("disabled_providers", [])
+        items = []
+        default = None
+        for provider, entry in data["provider"].items():
+            if provider in disabled or (enabled is not None and provider not in enabled):
+                continue
+            models = entry.get("models", {})
+            for model, definition in models.items():
+                if model in entry.get("blacklist", []) or (
+                    "whitelist" in entry and model not in entry["whitelist"]
+                ):
+                    continue
+                connection = _native_connection(provider, model, definition, entry.get("options", {}))
+                identifier = _service_id(provider, model, len(models) == 1)
+                if selected == f"{provider}/{model}":
+                    default = identifier
+                items.append(ModelService(
+                    id=identifier,
+                    name=connection.name,
+                    mode="local" if provider in access.get("local_providers", []) else "api",
+                    connection=connection,
+                    probe_inference=provider in access.get("probe_providers", []),
+                ))
+        if not default or len({item.id for item in items}) != len(items):
+            raise ValueError()
+        return ModelServices(default, tuple(items))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise ValueError(
+            "opencode.json 配置无效，请核对默认 model、启用的 provider、模型 limit 和环境变量。"
+        ) from None
+
+
 def load_model_services(root=None):
-    """Explicit selectable services take precedence over the legacy single .env model."""
+    """The installed site always uses its sibling opencode.json."""
     if root is None and ("WORKPAL_CONFIG" in os.environ or (ROOT / "workpal.json").is_file()):
         from packages.workpal import configuration
-        return parse_model_services(configuration()["models"])
+
+        return read_opencode_models(opencode_path(), configuration()["model_access"])
+    if root is not None and (Path(root) / "opencode.json").is_file():
+        return read_opencode_models(Path(root) / "opencode.json")
     root = Path(root) if root is not None else ROOT
     path = Path(os.getenv("DEMO_MODEL_SERVICES", str(root / ".model-services.json")))
     try:
@@ -130,7 +254,7 @@ def parse_model_services(data):
             )
         identifiers = [item.id for item in items]
         if (
-            not 1 <= len(items) <= 10
+            not items
             or len(set(identifiers)) != len(items)
             or data["default"] not in identifiers
         ):
@@ -158,7 +282,7 @@ def load_project_model(root=None):
         # Never include raw JSON, URLs, or credential values in startup errors.
         raise ValueError(
             "Invalid project model .env: expected JSON with model, base_url, api_key, "
-            "optional context_tokens/output_tokens (integers >= 8192) and extra_body (object)"
+            "optional context_tokens/output_tokens (positive integers) and extra_body (object)"
         ) from None
 
 
@@ -180,10 +304,10 @@ def parse_project_model(data, *, provider=PROJECT_PROVIDER):
         ):
             raise ValueError()
         context = data.get("context_tokens", 32768)
-        if type(context) is not int or context < 8192:
+        if type(context) is not int or context < 1:
             raise ValueError()
-        output = data.get("output_tokens", 8192)
-        if type(output) is not int or not 8192 <= output <= context:
+        output = data.get("output_tokens")
+        if "output_tokens" in data and (type(output) is not int or not 1 <= output <= context):
             raise ValueError()
         extra = data.get("extra_body", {})
         if not isinstance(extra, dict):
