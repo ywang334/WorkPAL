@@ -24,7 +24,7 @@
 .wp-brand button,.workpal-root .of-sidebar-toggle {width:34px;height:34px;display:grid;place-items:center;padding:0;color:#686868;background:transparent;border:0}
 .workpal-root .wp-nav {display:flex;flex-direction:column;gap:2px}
 .workpal-root .wp-nav>button,.wp-more button {display:flex;width:100%;align-items:center;gap:11px;padding:8px 11px;border:0;color:#303030;font-size:14px;font-weight:400;text-align:left;min-height:39px}
-.workpal-root .wp-nav>button[aria-current=page] {background:#eaeaea;color:#141414;font-weight:550}
+.workpal-root .wp-nav button[aria-current=page] {background:#eaeaea;color:#141414;font-weight:550}
 .wp-nav>button svg {width:19px;height:19px}
 .of-sidebar-scroll,.of-chat-scroll,.of-content,.wp-skill-list,.wp-chips {scrollbar-width:thin;scrollbar-color:#d5d5d5 transparent}
 .of-sidebar-scroll::-webkit-scrollbar,.wp-skill-list::-webkit-scrollbar,.wp-chips::-webkit-scrollbar {width:5px}
@@ -93,6 +93,8 @@
 .workpal-root .wp-add {background:transparent;color:#222}
 .workpal-root .wp-add:hover,.workpal-root .wp-effort-button:hover {background:#f2f2f2}
 .workpal-root .wp-send {background:#191919;color:#fff}
+.workpal-root .wp-send.wp-stop {background:#f1f1f1;color:#222}
+.workpal-root .wp-send.wp-stop:hover {background:#e6e6e6}
 .workpal-root .wp-send:disabled {background:#e7e7e7;color:#989898;opacity:1}
 .wp-effort-button {display:flex;align-items:center;gap:3px;padding:5px 7px;font-weight:400;color:#646464}
 .wp-effort-button svg,.wp-chips button svg:last-child {width:13px;height:13px}
@@ -188,6 +190,7 @@
 @media(prefers-reduced-motion:reduce){.wp-pulse{animation:none}}
 .wp-steps {padding:4px 0 5px;margin:6px 0 10px;list-style:none;color:#555;font-size:13px;line-height:1.8}
 .wp-steps time {margin-right:8px;color:#777;font-variant-numeric:tabular-nums}
+.wp-step-note {white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(38vh,24rem);overflow:auto;margin:4px 0 10px;padding:10px 14px;border-radius:12px;background:#f7f7f8;color:#3c3c40;font-size:14px;line-height:1.7}
 .workpal-root .wp-interruption {font-size:14px;color:#804735;margin:4px 0 9px}
 .workpal-root .of-latest {position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);border:1px solid #ddd;border-radius:50%;background:#fff;color:#333;z-index:3;width:35px;height:35px;padding:0;display:grid;place-items:center;box-shadow:0 2px 6px #0001}
 .of-latest svg {transform:rotate(180deg)}
@@ -454,7 +457,7 @@
 .of-file-icon[data-ext=XLSX],.of-file-icon[data-ext=CSV] {color:#35694c;background:#e7f4ee}
 .of-file-icon[data-ext=DOCX] {color:#3c63a3;background:#e9f1fc}
 .of-file-icon[data-ext=ZIP],.of-file-icon[data-ext=RAR] {color:#81541d;background:#f9f0de}
-.wp-identity,.wp-members li {display:flex;align-items:center;gap:12px}
+.wp-identity {display:flex;align-items:center;gap:12px}
 .workpal-root .of-account {max-width:540px}
 .wp-identity {min-width:0}
 .wp-identity>div {min-width:0;overflow-wrap:anywhere}
@@ -463,13 +466,8 @@
 .of-account .of-avatar {height:44px;width:44px;font-size:18px}
 .of-account form {border:none;border-radius:0;border-top:1px solid #e7e7e7;padding:22px 0 0}
 .of-account h3 {font-weight:600;margin:0 0 22px}
-.workpal-root .wp-admin {max-width:820px}
-.wp-members {list-style:none;padding:0;margin:18px 0}
-.wp-members li {padding:16px 4px;border-bottom:1px solid #eee;gap:22px}
-.wp-members .wp-identity {flex:1}
-.wp-member-status {font-size:13px;color:#636363}
-.wp-members button,.of-modal button {padding:8px 14px;border:1px solid #ddd;border-radius:20px;background:#fff;color:#333;font-size:13px;min-height:36px}
-.wp-members button:hover,.of-modal button:hover {background:#f5f5f5}
+.of-modal button {padding:8px 14px;border:1px solid #ddd;border-radius:20px;background:#fff;color:#333;font-size:13px;min-height:36px}
+.of-modal button:hover {background:#f5f5f5}
 .workpal-root .of-modal {max-width:calc(100vw - 28px);max-height:calc(100vh - 32px);border:0;border-radius:21px;box-shadow:0 10px 50px #0002;overflow-wrap:anywhere;padding:24px;color:#222}
 .of-modal h2,.of-modal h3 {margin:0 0 18px;font-size:19px;font-weight:600}
 .workpal-root .of-modal p {color:#555;font-size:14px}
@@ -478,11 +476,6 @@
 .workpal-root .of-modal label,.workpal-root .of-account label {font-size:14px}
 .workpal-root .of-modal input:not([type=checkbox]),.workpal-root .of-account input:not([type=checkbox]) {font-size:15px;border-radius:12px;min-height:44px}
 .workpal-root .of-modal p.error,.of-auth .of-auth-main p.error,.workpal-root .of-account .error {color:#a12b23;margin:12px 0;font-size:14px;overflow-wrap:anywhere}
-@media(max-width:620px){
-  .wp-members li {flex-wrap:wrap;gap:12px}
-  .wp-members .lib-actions {width:100%;padding-left:46px}
-  .wp-members button {padding:7px 12px}
-}
 @media(prefers-reduced-motion:no-preference){
   .wp-nav button,.wp-recent-row,.wp-composer,.lib-item,.wp-starters button,.lib-actions button,.lib-tabs button,.of-file {transition:background-color .15s,border-color .15s,box-shadow .15s}
   .wp-popup,.wp-account-menu,.wp-row-menu,.of-modal[open] {animation:wp-appear .13s ease-out}
@@ -490,3 +483,33 @@
 @keyframes wp-appear {from {opacity:0} to {opacity:1}}
 
 
+
+/* Native questions remain part of the conversation, above the composer. */
+.workpal-root .of-latest.wp-awaiting {display:flex;align-items:center;gap:6px;padding:0 13px;width:max-content;max-width:100%;border-radius:18px;font-size:13px}
+.wp-awaiting svg {width:16px}
+.wp-question {padding:18px 20px;margin:14px 0 4px;border:1px solid #e0e0e0;border-radius:20px;background:white;box-shadow:0 2px 8px #00000006;overflow-wrap:anywhere}
+.wp-question header,.wp-question footer {display:flex;align-items:center;gap:6px}
+.wp-question header {justify-content:space-between;font-size:13px;color:#707070;font-variant-numeric:tabular-nums}
+.wp-question header span:last-child {flex:none;max-width:100%}
+.workpal-root .wp-question h3 {margin:5px 0 10px;color:#171717;font-size:16px;font-weight:600;line-height:1.55;white-space:pre-wrap;outline:none}
+.wp-question-body {display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:0 -4px;padding:4px;max-height:min(43vh,410px);overflow-y:auto;scrollbar-width:thin}
+.wp-question-body>* {flex:none}
+.workpal-root .wp-question-body small {display:block;color:#707070;font-size:13px;line-height:1.5;font-weight:400}
+.workpal-root .wp-question label {display:flex;flex-direction:row;align-items:flex-start;gap:11px;margin:0;padding:10px 12px;border:1px solid #e7e7e7;border-radius:13px;cursor:pointer;line-height:1.5;font-size:15px;color:#222;white-space:pre-wrap}
+.wp-question label span {min-width:0}
+.wp-question label:hover {background:#fafafa}
+.workpal-root .wp-question label.chosen {border-color:#505050;background:#f7f7f7}
+.workpal-root .wp-question-body input[type=radio],.workpal-root .wp-question-body input[type=checkbox] {width:16px;height:16px;min-height:0;padding:0;flex:none;margin:3px 0 0;accent-color:#191919;cursor:pointer}
+.workpal-root .wp-question-body input:focus:not(:focus-visible) {outline:none}
+.workpal-root .wp-question textarea {min-height:44px;max-height:18vh;border:1px solid #e0e0e0;border-radius:13px;padding:10px 12px;line-height:22px;font-size:15px;color:#222;margin:0;resize:vertical}
+.wp-question footer {margin-top:12px;flex-wrap:wrap}
+.wp-question footer button {font-size:14px;min-height:36px;padding:6px 14px;font-weight:500;border-radius:20px}
+.wp-question footer button:first-child {margin-right:auto;padding:6px 4px;border:0;background:transparent;color:#686868}
+.wp-question footer button:first-child:hover {color:#171717}
+.wp-confirmation {white-space:pre-wrap;color:#656565}
+.wp-confirmation strong {color:#242424;font-weight:550}
+@media(max-width:520px){
+ .wp-question {padding:14px 12px;border-radius:16px}
+ .wp-question footer button {padding:6px 10px;font-size:13px}
+ .workpal-root .wp-question textarea {font-size:16px}
+}

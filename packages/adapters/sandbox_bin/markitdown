@@ -1,0 +1,4 @@
+#!/python/bin/python3
+from markitdown.__main__ import main
+
+raise SystemExit(main())

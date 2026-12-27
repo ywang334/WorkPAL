@@ -4,6 +4,7 @@ import type {Conversation} from "./workpal-api";
 import {Icon} from "./workpal-chat";
 
 type Props={items:Conversation[];current:string|undefined;onOpen:(item:Conversation)=>void;
+  hasDraft:(id:string)=>boolean;
   onRename:(item:Conversation)=>void;onDelete:(item:Conversation)=>void};
 type OpenMenu={item:Conversation;anchor:HTMLButtonElement};
 
@@ -12,7 +13,7 @@ export function conversationLabel(title:string) {
   return firstLine.replace(/^#{1,6}\s+/, "").replace(/^\*\*(.+)\*\*$/, "$1") || title;
 }
 
-export function RecentChats({items,current,onOpen,onRename,onDelete}:Props){
+export function RecentChats({items,current,hasDraft,onOpen,onRename,onDelete}:Props){
   const [menu,setMenu]=useState<OpenMenu|null>(null);
   const panel=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
@@ -54,12 +55,12 @@ export function RecentChats({items,current,onOpen,onRename,onDelete}:Props){
       document.removeEventListener("keydown",escape);
     };
   },[menu]);
-  const recent=items.filter(c=>c.title!=="新任务");
+  const recent=items.filter(c=>c.title!=="新任务"||hasDraft(c.id));
   if(!recent.length)return null;
   return <section className="wp-recent" aria-label="最近对话">
     <header><h2>最近</h2></header>
     {recent.map(item=><div key={item.id} className={"wp-recent-row"+(item.id===current?" active":"")}>
-      <button type="button" className="wp-recent-title" title={item.title} onClick={()=>{setMenu(null);onOpen(item);}}>{conversationLabel(item.title)}</button>
+      <button type="button" className="wp-recent-title" title={item.title==="新任务"?item.agent_title:item.title} onClick={()=>{setMenu(null);onOpen(item);}}>{item.title==="新任务"?item.agent_title+" · 草稿":conversationLabel(item.title)}</button>
       <button type="button" className="wp-row-more" aria-label={item.title+"的更多操作"} aria-expanded={menu?.item.id===item.id} aria-controls={menu?.item.id===item.id?"recent-chat-actions":undefined} onClick={e=>setMenu(menu?.item.id===item.id?null:{item,anchor:e.currentTarget})}><Icon name="dots"/></button>
     </div>)}
     {menu&&createPortal(<div className="wp-row-menu" id="recent-chat-actions" role="group" aria-label="对话操作" ref={panel}>

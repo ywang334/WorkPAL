@@ -43,26 +43,30 @@ def test_native_plugin_has_matching_tool_schemas_and_private_headers(tmp_path, m
     monkeypatch.setenv("WORKPAL_TOOL_SECRET", "never-write-this-secret")
     install_tools(tmp_path)
     plugin = tmp_path / ".opencode"
-    tools = {p.stem.removeprefix("workpal_"): p.read_text() for p in (plugin / "tools").glob("*.ts")}
+    tools = {
+        p.stem.removeprefix("workpal_"): p.read_text() for p in (plugin / "tools").glob("*.ts")
+    }
     assert tools.keys() == ASSISTANT_TOOLS.keys()
     assert all(
         "context_token" not in source and "never-write-this-secret" not in source
         for source in tools.values()
     )
-    assert "names" in tools["load_tools"] and "file_ids" in tools["run_python"]
+    assert tools.keys() == {"load_tools", "read_resource", "inspect_visual"}
+    assert "names" in tools["load_tools"] and "file_id" in tools["inspect_visual"]
     bridge = (plugin / "workpal.ts").read_text()
     assert "never-write-this-secret" not in bridge
     assert all(
         value in bridge
         for value in ("ctx.sessionID", "ctx.messageID", "ctx.callID", "X-WorkPAL-Tool-Key")
     )
-    local = (plugin / "local.ts").read_text()
-    assert "spawn(" in local and "fetch(" not in local and "WORKPAL_TOOL_SECRET" not in local
-    for name, source in tools.items():
-        assert ("../local.ts" in source) == name.startswith("run_")
+    assert all("../workpal.ts" in source for source in tools.values())
+    assert list(plugin.glob("*.ts")) == [plugin / "workpal.ts"]
 
 
-def test_nested_native_parameters_and_documents():
-    assert validate("run_document", commands=[["pdfinfo", "@0"]])["commands"] == [["pdfinfo","@0"]]
+def test_discovery_and_context_parameters():
+    assert validate("load_tools", names=["bash", "task"])["names"] == ["bash", "task"]
+    assert validate("inspect_visual", file_id="file")["page"] == 1
     with pytest.raises(ValidationError):
-        validate("run_python", code="print(42)", secret="untrusted")
+        validate("load_tools", names=[])
+    with pytest.raises(ValidationError):
+        validate("read_resource", resource="files", secret="untrusted")

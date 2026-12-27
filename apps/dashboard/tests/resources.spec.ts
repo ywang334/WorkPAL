@@ -1,3 +1,4 @@
+import {newRegistrationCode} from './office-helpers';
 import {test,expect,type APIRequestContext} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {loginForBrowser} from './office-helpers';
@@ -15,13 +16,33 @@ for (const width of [1440,390,320]) {
     const scope=page.getByLabel('资源范围');
     await scope.selectOption('builtin');
     const cards=page.locator('.lib-skill-card');
-    await expect(cards).toHaveCount(4);
-    await expect(cards.locator('strong')).toHaveText(['Word 文档','Excel 表格','PowerPoint 演示文稿','PDF 文档']);
+    await expect(cards).toHaveCount(6);
+    await expect(cards.locator('strong')).toHaveText(['多文件批量处理','Skill 创建助手','Word 文档','Excel 表格','PowerPoint 演示文稿','PDF 文档']);
     await expect(page.getByRole('button',{name:/创建智能体/})).toHaveCount(0);
     await scope.selectOption('mine');
     await expect(cards.filter({hasText:'Anthropic'})).toHaveCount(0);
     await scope.selectOption('all');
     const search=page.getByRole('searchbox',{name:'搜索资源'});
+    await search.fill('Anthropic');
+    await expect(cards).toHaveCount(5);
+    await expect(cards.filter({hasText:'多文件批量处理'})).toHaveCount(0);
+    await search.fill('Qwen Code');
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('多文件批量处理');
+    await search.fill('batch-files');
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('Qwen Code · WorkPAL 适配 · 只读');
+    await cards.first().click();
+    const batch=page.getByRole('article',{name:'Skill 详情'});
+    await expect(batch).toContainText('多文件批量处理');
+    await expect(batch).toContainText('Qwen Code · WorkPAL 适配 · 只读');
+    await expect(batch).not.toContainText('Anthropic');
+    await expect(batch.getByRole('button')).toHaveCount(1);
+    await expect(batch.locator('summary')).toHaveText('查看 SKILL.md 原文');
+    await batch.locator('summary').click();
+    await expect(batch.locator('pre')).toContainText('name: batch-files');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await batch.getByRole('button',{name:'返回 Skill 中心'}).click();
     await search.fill('pptx');
     await expect(cards).toHaveCount(1);
     await cards.first().click();
@@ -39,7 +60,7 @@ for (const width of [1440,390,320]) {
     await page.reload();await expect(profile).toContainText('使用示例');
     await expect(profile.getByRole('button')).toHaveCount(1);
     await profile.getByRole('button',{name:'返回 Skill 中心'}).click();
-    await expect(cards.filter({hasText:'只读'})).toHaveCount(4);
+    await expect(cards.filter({hasText:'只读'})).toHaveCount(6);
   });
 }
 
@@ -48,7 +69,7 @@ test('自建 Skill 可编辑，从智能体中心绑定、发布、使用和删�
   test.setTimeout(90000);
   const member=await browser.newContext({baseURL:'http://127.0.0.1:18001'});
   const credentials={username:'member-'+Date.now(),password:'resource-member-password'};
-  expect((await write(member.request,'POST','/auth/register',{...credentials,display_name:'验收成员'})).status()).toBe(201);
+  expect((await write(member.request,'POST','/auth/register',{...credentials,registration_code:await newRegistrationCode(),display_name:'验收成员'})).status()).toBe(201);
   expect((await write(member.request,'POST','/auth/login',credentials)).status()).toBe(200);
   const name='材料整理-'+Date.now(), button=(name:string)=>page.getByRole('button',{name,exact:true});
   const next=()=>button('下一步').click();
@@ -165,4 +186,20 @@ test('仅填写工作要求也能发布智能体',async({page,request})=>{
   } finally {
     await write(request,'DELETE',path);
   }
+});
+
+test('聊天框选择多文件批量处理并回看本轮 Skill',async({page,request})=>{
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  await page.goto('/');
+  await page.getByRole('button',{name:'添加文件或 Skill'}).click();
+  await page.getByRole('button',{name:'选择 Skill',exact:true}).click();
+  await page.getByRole('searchbox',{name:'搜索 Skill'}).fill('批量');
+  await page.getByRole('button',{name:'多文件批量处理',exact:true}).click();
+  await page.getByRole('textbox',{name:'任务要求'}).fill('逐份核查附件中的关键字段');
+  await page.getByRole('button',{name:'发送消息'}).click();
+  await expect(page.locator('.wp-turn-finished')).toHaveCount(1);
+  await page.reload();
+  await page.locator('.wp-progress').first().click();
+  await expect(page.locator('.wp-used-skill')).toContainText('多文件批量处理');
+  await expect(page.locator('.wp-steps')).toContainText('已加载技能 · 多文件批量处理');
 });

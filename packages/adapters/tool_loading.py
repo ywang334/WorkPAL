@@ -1,5 +1,7 @@
 """Expose only the OpenCode tool definitions needed by one user turn."""
 
+import re
+from copy import deepcopy
 from pathlib import Path
 
 from pydantic import Field
@@ -12,6 +14,19 @@ LOADER = "workpal_load_tools"
 
 class LoadTools(Model):
     names: list[str] = Field(min_length=1)
+
+
+def tool_summary(function):
+    """Use the tool's own introductory sentence, without its usage guide or schema."""
+    if function["name"] == "bash":
+        # OpenCode describes the shell but cannot see which runtimes we mount.
+        return "在当前沙箱执行命令，可运行 Python 3、Node.js、文档程序和 Skill 脚本。"
+    description = function.get("description")
+    if not isinstance(description, str) or not description.strip():
+        return "加载后查看参数和用法。"
+    first = re.split(r"[\r\n]|(?<=[.!?])\s|(?<=[。！？])", description.strip(), maxsplit=1)[0]
+    text = first.lstrip("-* ").strip()
+    return text if len(text) <= 120 else text[:119].rstrip() + "…"
 
 
 class TurnTools:
@@ -59,7 +74,7 @@ class TurnTools:
         if LOADER not in functions:
             # OpenCode can also send title, compaction and structured requests.
             return False
-        loader = functions.pop(LOADER)
+        discovery = functions.pop(LOADER)
         self.available = set(functions)
         choice = request.get("tool_choice")
         if not functions and choice in (None, "auto", "none"):
@@ -75,12 +90,19 @@ class TurnTools:
                 request["tools"] = [functions[forced]]
                 return True
         pending = sorted(self.available - self.selected)
+        visible = []
         if pending:
             # The compact index is derived from *this* request, after OpenCode
             # applied agent permissions, model capabilities and local availability.
-            params = loader["function"]["parameters"]["properties"]["names"]
+            loader = deepcopy(discovery)
+            function = loader["function"]
+            catalog = "\n".join(
+                f"- {name} — {tool_summary(functions[name]['function'])}" for name in pending
+            )
+            function["description"] = (function.get("description") or "") + "\n" + catalog
+            params = function["parameters"]["properties"]["names"]
             params["items"] = {"type": "string", "enum": pending}
-        request["tools"] = ([loader] if pending else []) + [
-            tool for name, tool in functions.items() if name in self.selected
-        ]
+            visible.append(loader)
+        visible.extend(tool for name, tool in functions.items() if name in self.selected)
+        request["tools"] = visible
         return True

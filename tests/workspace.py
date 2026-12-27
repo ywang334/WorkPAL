@@ -1,7 +1,6 @@
 """Run a single fixture program as the workload of an isolated test workspace."""
 
 import asyncio
-import json
 import tempfile
 from pathlib import Path
 
@@ -11,12 +10,9 @@ from packages.workpal import ROOT, configuration
 
 
 async def execute_sample(code, sources, directory, cfg, *, language="python"):
-    body = {"inputs": [dest for _, dest in sources]}
-    if language == "document":
-        body["commands"] = json.loads(code)
-    else:
-        body["code"] = code
-    cmd = "node /javascript_guest.cjs" if language == "javascript" else "python3 /python_guest.py"
+    cmd = {"python": "python3 -", "javascript": "node -", "bash": "bash -es --"}[language]
+    if language == "python":
+        code = "import sys\ninputs = sys.argv[1:]\n" + code
     export = "python3 -c 'import sys; from assistant_guest import export_files; export_files(sys.stdout.buffer)'"
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -31,7 +27,9 @@ async def execute_sample(code, sources, directory, cfg, *, language="python"):
             "--",
             "/bin/bash",
             "-ec",
-            f"{cmd} >&2 && PYTHONPATH=/ {export}",
+            f'{cmd} "$@" >&2 && PYTHONPATH=/ {export}',
+            "sample",
+            *(dest for _, dest in sources),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -39,7 +37,7 @@ async def execute_sample(code, sources, directory, cfg, *, language="python"):
     except OSError as exc:
         raise DomainError("CODE_UNAVAILABLE", status=503) from exc
     try:
-        out, log = await proc.communicate(json.dumps(body).encode())
+        out, log = await proc.communicate(code.encode())
     finally:
         if proc.returncode is None:
             proc.kill()
@@ -55,7 +53,7 @@ async def execute_sample(code, sources, directory, cfg, *, language="python"):
     }
 
 
-async def sample_turn(engine, token, tool, arguments):
+async def sample_turn(engine, token, language, arguments):
     """Supply the output of a scripted test client to the real publication path."""
     scope = engine.scope(token)
     sources = []
@@ -63,10 +61,10 @@ async def sample_turn(engine, token, tool, arguments):
         row, path = engine.files.require(file_id, scope["user"], scope["files"])
         sources.append((path, f"/inputs/{file_id}/{row['data']['name']}"))
     cfg = {**configuration()["code_execution"], "file_bytes": engine.files.max_size}
-    language = tool.removeprefix("run_")
-    code = json.dumps(arguments["commands"]) if language == "document" else arguments["code"]
     with tempfile.TemporaryDirectory() as temp:
-        result = await execute_sample(code, sources, Path(temp), cfg, language=language)
+        result = await execute_sample(
+            arguments["code"], sources, Path(temp), cfg, language=language
+        )
         products = result.pop("products", [])
         result["files"] = await engine.publish(scope, products) if products else []
         return result

@@ -131,6 +131,7 @@ export function elapsedLabel(run: Execution) {
 }
 
 export const executionLabels: Record<string, string> = {
+  paused: "已暂停",
   queued: "排队中",
   running: "处理中",
   succeeded: "已完成",

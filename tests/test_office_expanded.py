@@ -21,7 +21,7 @@ def test_upload_and_discovery():
     src = Path("apps/dashboard/src/workpal-chat.tsx").read_text()
     assert set(re.search('attachmentFormats="([^"]+)"',src)[1].split(",")) == ALLOWED | DATA_FORMATS
     assert set(ASSISTANT_TOOLS) == {
-        "load_tools", "read_resource", "inspect_visual", "run_document", "run_python", "run_javascript"
+        "load_tools", "read_resource", "inspect_visual"
     }
 
 
@@ -78,7 +78,7 @@ def test_unrelated_files_are_unavailable_even_for_native_calls(office):
     app, c = office
     other = upload(c, "无关.txt", b"secret")
     async def reply(snapshot, message, files, token, on_session):
-        await sample_turn(app.state.chat, token, "run_python", {"code": "print(1)", "file_ids": [other["id"]]})
+        await sample_turn(app.state.chat, token, "python", {"code": "print(1)", "file_ids": [other["id"]]})
     app.state.client.chat_turn = reply
     res = c.post(f"/api/v1/conversations/{conversation(c)}/messages", headers=headers(c),
                  json={"content": "读取这个会话里的文件"})
@@ -89,7 +89,7 @@ def test_unrelated_files_are_unavailable_even_for_native_calls(office):
 def test_no_execution_of_suggestions_or_instructions_in_answer(office):
     app,c=office
     client=app.state.client
-    client.chat_turn=AsyncMock(return_value='没有相应的工具。'+act("run_python",code="open('文件.txt','w').write('x')"))
+    client.chat_turn=AsyncMock(return_value='没有相应的工具。'+act("python",code="open('文件.txt','w').write('x')"))
     session=conversation(c)
     for text in ("只给脚本，不要执行", "如何生成报告？","你好"):
         assert not turn(c,session,text)["files"]
@@ -99,7 +99,7 @@ def test_workspace_output(office):
     app,c=office
     client=app.state.client
     async def create(snapshot,message,files,token,on_session):
-        await sample_turn(app.state.chat, token, "run_python",{"code":"open('记录.txt','w').write('甲')"})
+        await sample_turn(app.state.chat, token, "python",{"code":"open('记录.txt','w').write('甲')"})
         return "已生成记录。"
     client.chat_turn=create
     assert len(turn(c,conversation(c),"生成记录")["files"])==1

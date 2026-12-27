@@ -1,0 +1,4 @@
+#!/python/bin/python3
+from pytesseract.pytesseract import main
+
+raise SystemExit(main())

@@ -408,7 +408,7 @@ def test_health_reports_actual_migrated_database_revision(tmp_path):
             return next(c for c in client.get("/api/v1/health").json()["components"]
                         if c["name"] == "database")["version"]
 
-        assert database_version() == "0015"
+        assert database_version() == "0016"
         with app.state.db.engine.begin() as conn:
             conn.execute(text("UPDATE alembic_version SET version_num = 'test-revision'"))
         assert database_version() == "test-revision"

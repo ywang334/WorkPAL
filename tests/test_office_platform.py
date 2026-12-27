@@ -45,9 +45,13 @@ def login(client, username="admin", password=PASSWORD):
 
 
 def register(client, username):
+    from packages.adapters.administration import issue
+    platform=client.app.state.platform
+    with platform.engine.begin() as c:
+        code, = issue(c,platform.admin_id())
     response = client.post(
         "/api/v1/auth/register",
-        json={"username": username, "password": PASSWORD, "display_name": username},
+        json={"username": username, "password": PASSWORD, "display_name": username, "registration_code":code},
         headers=headers(client),
     )
     assert response.status_code == 201, response.text
@@ -64,7 +68,7 @@ class OfficeTestClient(FakeClient):
         assert "编写周报" in snapshot["content"]["instructions"]
         assert not snapshot["skills"]
         source = next(f["id"] for f in files if f["name"] == "工作记录.xlsx")
-        report = await sample_turn(self.engine, token, "run_python", {
+        report = await sample_turn(self.engine, token, "python", {
             "file_ids":[source],
             "code": """
 from docx import Document
@@ -187,11 +191,11 @@ def test_private_files_and_agent_tools(office):
     file = upload(alice)
     assert bob.get(file["download_url"]).status_code == 404
     response = submit_agent(bob,
-        json={"tool": "run_python", "arguments": {"code":"print(1)", "file_ids":[file["id"]]}},
+        json={"tool": "python", "arguments": {"code":"print(1)", "file_ids":[file["id"]]}},
         headers=headers(bob),
     )
     assert response.status_code == 404
-    body = {"tool":"run_python", "arguments":{"file_ids":[file["id"]], "code":"open('copy.csv','wb').write(open(inputs[0],'rb').read())"}}
+    body = {"tool":"python", "arguments":{"file_ids":[file["id"]], "code":"open('copy.csv','wb').write(open(inputs[0],'rb').read())"}}
     r=submit_agent(alice,json=body, headers=headers(alice,"once"))
     done=wait_execution(alice,r.json()["id"])
     assert done["status"]=="succeeded"
@@ -357,7 +361,7 @@ def test_public_answer_is_preserved_without_creating_a_file_card(office, text):
 def test_host_has_no_tool_endpoints(office):
     _, client=office
     assert client.get("/api/v1/tools").status_code==404
-    assert client.post("/internal/v1/assistant/tools/run_python",json={}).status_code==404
+    assert client.post("/internal/v1/assistant/tools/bash",json={}).status_code==404
 
 
 def test_upload_replay_and_conflict(office):
@@ -402,7 +406,7 @@ def test_office_cancel_and_queue_survives(tmp_path, monkeypatch):
 
         monkeypatch.setattr(workspace, "execute_sample", delayed)
         response = submit_agent(client,
-            json={"tool": "run_python", "arguments": {"code": "print(1+1)"}},
+            json={"tool": "python", "arguments": {"code": "print(1+1)"}},
             headers=headers(client),
         )
         execution_id = response.json()["id"]
@@ -419,7 +423,7 @@ def test_office_cancel_and_queue_survives(tmp_path, monkeypatch):
         assert stopped
         monkeypatch.setattr(workspace, "execute_sample", original)
         response = submit_agent(client,
-            json={"tool": "run_python", "arguments": {"code": "print(6*7)"}},
+            json={"tool": "python", "arguments": {"code": "print(6*7)"}},
             headers=headers(client),
         )
         result = wait_execution(client, response.json()["id"])
@@ -544,7 +548,7 @@ def test_control_assistants_run_without_pipeline_projects(office):
         assert not snapshot["skills"]
         assert message["content"] == "检查反馈缺项并导出 Markdown"
         assert [file["id"] for file in files] == [attachment["id"]]
-        await sample_turn(app.state.chat, token, "run_python", {"file_ids":[files[0]["id"]], "code":"open('接口核查.md','wb').write(open(inputs[0],'rb').read())"})
+        await sample_turn(app.state.chat, token, "python", {"file_ids":[files[0]["id"]], "code":"open('接口核查.md','wb').write(open(inputs[0],'rb').read())"})
         return "已生成接口核查草稿。"
 
     app.state.client.chat_turn = reply

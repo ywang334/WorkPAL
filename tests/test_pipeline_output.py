@@ -165,13 +165,13 @@ def test_chat_progress_uses_the_remaining_tool_until_all_calls_finish():
             "state": {"status": phase, "input": {"name": "pdf", "code": "private"}},
         })
 
-    tool("workpal_run_python", "pending")
-    assert labels[-1] == "正在准备运行 Python"
-    tool("workpal_run_python", "running")
+    tool("bash", "pending")
+    assert labels[-1] == "正在准备沙箱命令"
+    tool("bash", "running")
     tool("skill", "running")
     assert labels[-1] == "正在加载 Skill"
     tool("skill", "completed")
-    assert labels[-2:] == ["已加载文档技能 · pdf", "正在隔离环境中运行 Python"]
+    assert labels[-2:] == ["已加载文档技能 · pdf", "正在沙箱中执行命令"]
     tool("workpal_load_tools", "running")
     assert labels[-1] == "正在加载所需工具"
     tool("workpal_read_resource", "running")
@@ -180,11 +180,11 @@ def test_chat_progress_uses_the_remaining_tool_until_all_calls_finish():
     step.part({"type": "reasoning", "messageID": "answer", "id": "r", "time": {"start": 1}})
     assert labels[-1] == "正在读取授权资料"
     tool("workpal_read_resource", "error")
-    assert labels[-1] == "正在隔离环境中运行 Python"
+    assert labels[-1] == "正在沙箱中执行命令"
     tool("skill", "pending")
     tool("skill", "running")
     assert "正在思考" not in labels and "private" not in str(labels)
-    tool("workpal_run_python", "completed")
+    tool("bash", "completed")
     assert labels[-1] == "正在思考"
     step.begin_message("next")
     step.part({"type": "text", "messageID": "next", "id": "public", "text": "正文"})

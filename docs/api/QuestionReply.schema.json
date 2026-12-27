@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "answers": {
+      "anyOf": [
+        {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Answers"
+    }
+  },
+  "required": [
+    "answers"
+  ],
+  "title": "QuestionReply",
+  "type": "object"
+}

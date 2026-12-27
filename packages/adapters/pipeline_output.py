@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from packages.adapters.chat_notes import ChatNotes, public_chat_text
 from packages.adapters.pipeline_preview import format_preview
 from packages.domain.core import DomainError
 
@@ -81,23 +82,8 @@ class LiveStep:
         return self.preview
 
 
-def public_chat_text(text, secret):
-    if not secret:
-        return text
-    text = text.replace(secret, "[已隐藏执行凭证]")
-    for length in range(min(len(secret) - 1, len(text)), 0, -1):
-        if text.endswith(secret[:length]):
-            return text[:-length]
-    return text
-
-
-LOCAL_PROGRAMS = {
-    "workpal_run_python": "Python",
-    "workpal_run_javascript": "JavaScript",
-    "workpal_run_document": "文档程序",
-}
-
 TOOL_PROGRESS = {
+    "question": "正在整理需要确认的问题",
     "workpal_load_tools": "正在加载所需工具",
     "workpal_read_resource": "正在读取授权资料",
     "workpal_inspect_visual": "正在读取图像或文档页面",
@@ -120,13 +106,6 @@ TOOL_PROGRESS = {
 def tool_progress(tool, state):
     # Never publish tool arguments, arbitrary tool names or command output.
     pending = state["status"] == "pending"
-    if program := LOCAL_PROGRAMS.get(tool):
-        if pending:
-            return f"正在准备运行 {program}"
-        inputs = state.get("input")
-        ids = inputs.get("file_ids") if isinstance(inputs, dict) else None
-        count = f"，处理 {len(ids)} 个文件" if isinstance(ids, list) and ids else ""
-        return f"正在隔离环境中运行 {program}{count}"
     if pending and tool == "bash":
         return "正在准备沙箱命令"
     if pending and tool in ("write", "edit", "apply_patch"):
@@ -138,6 +117,7 @@ def tool_progress(tool, state):
 class ChatStep(LiveStep):
     secret: str = ""
     on_progress: Callable[[str], None] | None = None
+    notes: ChatNotes = field(default_factory=ChatNotes)
     thinking_parts: set[str] = field(default_factory=set)
     tool_parts: dict[str, str] = field(default_factory=dict)
     seen_status: set[str] = field(default_factory=set)
@@ -146,6 +126,7 @@ class ChatStep(LiveStep):
 
     def begin_message(self, message_id):
         # The next assistant message can spend time on tools or reasoning before it has public text.
+        self.notes.checkpoint(self.parts)
         last_public_text = self.public_text()
         super().begin_message(message_id)
         self.preview = last_public_text
@@ -157,10 +138,14 @@ class ChatStep(LiveStep):
         key, kind = part.get("id"), part.get("type")
         if not self.message_id or self.message_id != part.get("messageID") or not isinstance(key, str):
             return
+        if part.get("synthetic") or part.get("ignored"):
+            return
         had_text = bool(self.parts.get(key))
         super().part(part, seed=seed)
         if kind == "text" and not had_text and self.parts.get(key):
             self.report_text(key)
+        if kind == "reasoning":
+            self.notes.reasoning(part, seed=seed)
         if kind not in ("tool", "reasoning") or (seed and key in self.seen_status):
             return
         if kind == "reasoning":
@@ -175,6 +160,7 @@ class ChatStep(LiveStep):
             self.seen_status.add(key)
             return
 
+        self.notes.checkpoint(self.parts)
         self.used_tools = True
         tool = part.get("tool")
         state = part.get("state") or {}
@@ -200,15 +186,18 @@ class ChatStep(LiveStep):
             return
         result = None
         if tool == "skill" and status == "completed":
-            from packages.adapters.assistant_profile import DOCUMENT_SKILLS
+            from packages.adapters.assistant_profile import DOCUMENT_SKILLS, NATIVE_SKILLS
 
             args = state.get("input")
             name = args.get("name") if isinstance(args, dict) else None
-            if isinstance(name, str) and name in DOCUMENT_SKILLS and name not in self.loaded_skills:
+            if isinstance(name, str) and name in NATIVE_SKILLS and name not in self.loaded_skills:
                 self.loaded_skills.add(name)
-                result = "已加载文档技能 · " + name
-        elif active and tool in LOCAL_PROGRAMS:
-            result = "已取得代码运行结果" if status == "completed" else "代码执行未成功"
+                if name in DOCUMENT_SKILLS:
+                    result = "已加载文档技能 · " + name
+                else:
+                    result = "已加载技能 · " + NATIVE_SKILLS[name]["title"]
+        elif active and tool == "bash":
+            result = "已取得命令执行结果" if status == "completed" else "命令执行未成功"
         if result:
             self.on_progress(result)
         if foreground or (result and self.tool_parts):
@@ -216,12 +205,16 @@ class ChatStep(LiveStep):
             self.on_progress(next(reversed(self.tool_parts.values()), "正在思考"))
 
     def report_text(self, key):
+        self.notes.start_text(key)
         if self.on_progress and not self.tool_parts and not any(
             value for part_id, value in self.parts.items() if part_id != key
         ):
             self.on_progress("正在生成回答")
 
     def append(self, part_id, delta):
+        if part_id not in self.parts:
+            self.notes.append(part_id, delta)
+            return
         had_text = bool(self.parts[part_id])
         super().append(part_id, delta)
         if not had_text and self.parts[part_id]:
@@ -244,6 +237,8 @@ class PipelineOutput:
     def __init__(self):
         self.steps: dict[str, LiveStep] = {}
         self.connected = asyncio.Event()
+        self.questions_changed = asyncio.Event()
+        self.on_usage = None
 
     async def before_prompt(self):
         # A very short first turn can finish during the initial SSE reconnect.
@@ -284,8 +279,14 @@ class PipelineOutput:
     def accept(self, event):
         kind = event.get("type")
         props = event.get("properties", {})
-        if kind == "message.updated":
+        if kind in ("question.asked", "question.replied", "question.rejected"):
+            # The event is a wakeup only. Query the authenticated native client
+            # for the current list instead of forwarding raw tool events.
+            self.questions_changed.set()
+        elif kind == "message.updated":
             info = props.get("info", {})
+            if self.on_usage:
+                self.on_usage(info)
             if (step := self.steps.get(info.get("sessionID"))) is not None:
                 step.message(info)
         elif kind == "message.part.updated":
@@ -300,7 +301,7 @@ class PipelineOutput:
                 step
                 and step.message_id == props.get("messageID")
                 and props.get("field") == "text"
-                and part in step.parts
+                and (part in step.parts or isinstance(step, ChatStep))
                 and isinstance(delta, str)
             ):
                 step.append(part, delta)
@@ -317,6 +318,8 @@ class PipelineOutput:
                         )
                     response.raise_for_status()
                     self.connected.set()
+                    if self.steps:
+                        self.questions_changed.set()
                     # The subscription is live before we read the missing prefix.
                     # Reconcile only the active, parent-bound assistant message.
                     await asyncio.gather(*(self.seed(client, session, step, reconnect=True)

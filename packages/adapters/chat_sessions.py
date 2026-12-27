@@ -8,7 +8,7 @@ import time
 from itertools import count
 
 import httpx
-from sqlalchemy import JSON, Column, MetaData, String, Table, select
+from sqlalchemy import JSON, Column, MetaData, String, Table, func, select
 from sqlalchemy.dialects.sqlite import insert
 
 from packages.adapters.model_selection import current_model
@@ -267,6 +267,44 @@ class ChatSessions:
             self.retire_file(c, row)
         return {"ok": True}
 
+    def expire_history(self, days):
+        """Retire inactive chats using the same ownership and file rules as manual deletion."""
+        if not days:
+            return []
+        cutoff = func.julianday(now()) - days
+        activity = func.coalesce(
+            conversations.c.data["updated_at"].as_string(),
+            conversations.c.data["created_at"].as_string(),
+        )
+        # updated_at tracks user input. A later assistant reply also starts a new period.
+        sent = func.julianday(messages.c.data["created_at"].as_string())
+        recent = select(messages.c.id).where(
+            messages.c.conversation_id == conversations.c.id,
+            (sent > cutoff) | sent.is_(None),
+        )
+        expired = select(conversations.c.owner_id, conversations.c.id).where(
+            func.julianday(activity) <= cutoff, ~recent.exists()
+        )
+        with self.db.connect() as c:
+            candidates = c.execute(expired).all()
+        removed = []
+        for owner, cid in candidates:
+            with self.db.begin() as c:
+                # A send may have committed since the scan. Lock only this deletion.
+                c.exec_driver_sql("BEGIN IMMEDIATE")
+                if not c.execute(expired.where(
+                    conversations.c.id == cid, conversations.c.owner_id == owner
+                )).first():
+                    continue
+                try:
+                    self.delete(c, cid, owner)
+                except DomainError as exc:
+                    if exc.code == "TASK_BUSY":
+                        continue
+                    raise
+            removed.append((owner, cid))
+        return removed
+
     def delete(self, c, conversation_id, owner):
         # A deleted conversation loses all public handles transactionally. Physical
         # files and remote session cleanup are retryable even after a restart.
@@ -327,7 +365,7 @@ class ChatSessions:
                     .values(
                         conversation_id=row["conversation_id"]
                         if row["conversation_id"] != conversation_id
-                        else next(iter(shared), None),
+                        else min(shared, default=None),
                         execution_id=None if eid in job_ids else eid,
                         data={**row["data"], "origin": "generated"} if generated else row["data"],
                     )

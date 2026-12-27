@@ -8,7 +8,9 @@ from dataclasses import dataclass
 
 from sqlalchemy import func, select
 
+from packages.adapters.administration import effective
 from packages.adapters.platform_store import executions
+from packages.adapters.platform_store import users as accounts
 from packages.contracts.common import now
 from packages.workpal import configuration
 
@@ -38,14 +40,21 @@ class ChatScheduler:
         def key(path):
             return func.json_extract(t.data, "$." + path)
 
+        members = effective(accounts.c.disabled).subquery()
         queued = (
             select(
                 t.id,
                 t.owner_id,
+                members.c.effective_concurrency,
                 key("conversation_id").label("conversation"),
                 key("provider").label("provider"),
             )
-            .where(t.status == "queued")
+            .join(members, members.c.id == t.owner_id)
+            .where(
+                t.status == "queued",
+                ~members.c.disabled,
+                func.coalesce(key("admin_paused"), 0) == 0,
+            )
             .order_by(key("created_at"), t.id)
         )
         busy = {v.conversation for v in self.slots.values() if v.conversation}
@@ -53,11 +62,15 @@ class ChatScheduler:
         providers = Counter(s.provider for s in self.slots.values())
         limits = self.limits
         choices = {}
+        research = None
         for row in conn.execute(queued):
+            if research is None:
+                research = self.engine.research.counts()
+                users.update(research)
             provider = row.provider or "default"
             if (
                 row.conversation in busy
-                or users[row.owner_id] >= limits["per_user"]
+                or users[row.owner_id] >= row.effective_concurrency
                 or providers[provider] >= limits["per_model"]
             ):
                 continue

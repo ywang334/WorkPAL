@@ -1,19 +1,20 @@
-"""Install local execution plugins and authenticated WorkPAL resource tools."""
+"""Register the tool selector and authenticated WorkPAL resource tools."""
 
 import json
 from pathlib import Path
 
-from packages.adapters.chat_context import ASSISTANT_TOOLS, LOCAL_TOOLS
+from packages.adapters.chat_context import ASSISTANT_TOOLS
 
 BRIDGE = """
 import { tool } from "@opencode-ai/plugin"
+import { readFileSync } from "node:fs"
 export const z = tool.schema
 export function define(name, description, args) {
   return tool({
     description, args,
     async execute(input, ctx) {
       const base=process.env.INTERNAL_API_BASE_URL
-      const secret=process.env.WORKPAL_TOOL_SECRET
+      const secret=readFileSync("/turn/.tool-key", "utf8")
       if(!secret || !/^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/internal\\/v1$/.test(base||'') ||
          !ctx.sessionID || !ctx.messageID || !ctx.callID || (name!=="load_tools" && ctx.agent!=="assistant")) {
         throw Error("工具缺少可验证的执行环境")
@@ -28,55 +29,6 @@ export function define(name, description, args) {
       if(!response.ok) throw Error(data.error?.message||"工具调用失败")
       if (name === "inspect_visual") return {output:data.output, attachments:data.attachments}
       return JSON.stringify(data)
-    }
-  })
-}
-"""
-
-
-LOCAL = """
-import { tool } from "@opencode-ai/plugin"
-import { readdirSync } from "node:fs"
-import { spawn } from "node:child_process"
-export const z = tool.schema
-
-function attachment(id) {
-  if (!id || id === "." || id === ".." || id.includes("/")) throw Error("无效的附件 ID")
-  const folder = "/inputs/" + id
-  const files = readdirSync(folder)
-  if (files.length !== 1) throw Error("找不到本轮附件 " + id)
-  return folder + "/" + files[0]
-}
-
-export function define(name, description, args) {
-  return tool({
-    description, args,
-    async execute(input, ctx) {
-      const inputs = (input.file_ids || []).map(attachment)
-      const [bin, script] = name === "run_javascript"
-        ? ["/bin/node", "/javascript_guest.cjs"]
-        : ["/python/bin/python3", "/python_guest.py"]
-      const payload = name === "run_document" ? {commands: input.commands} : {code: input.code}
-      const child = spawn(bin, [script], {cwd: ctx.directory, signal: ctx.abort})
-      return await new Promise((resolve, reject) => {
-        let output = ""
-        child.on("error", reject)
-        child.stdin.on("error", reject)
-        for (const stream of [child.stdout, child.stderr]) {
-          stream.setEncoding("utf8")
-          stream.on("data", data => { output += data })
-        }
-        child.on("close", (status, signal) => {
-          if (status !== 0) return reject(Error(output || "执行失败 " + (signal || status)))
-          try {
-            const files = readdirSync("/output", {withFileTypes:true})
-              .filter(entry => entry.isFile() && !entry.name.startsWith("."))
-              .map(entry => "/output/" + entry.name)
-            resolve(JSON.stringify({stdout:output, files}))
-          } catch (error) { reject(error) }
-        })
-        child.stdin.end(JSON.stringify({...payload, inputs}))
-      })
     }
   })
 }
@@ -157,13 +109,11 @@ def install_tools(profile: Path):
         raise ValueError("Invalid tool directory")
     target.mkdir(mode=0o700, parents=True)
     (base / "workpal.ts").write_text(BRIDGE, encoding="utf-8")
-    (base / "local.ts").write_text(LOCAL, encoding="utf-8")
     for name, (title, description, model) in ASSISTANT_TOOLS.items():
         schema = model.model_json_schema()
         args = shape(schema, schema.get("$defs", {}))
-        module = "local" if name in LOCAL_TOOLS else "workpal"
         body = (
-            f'import {{define,z}} from "../{module}.ts"\n'
+            'import {define,z} from "../workpal.ts"\n'
             f"export default define({literal(name)},{literal(title + '。' + description)},{args})\n"
         )
         (target / f"workpal_{name}.ts").write_text(body, encoding="utf-8")

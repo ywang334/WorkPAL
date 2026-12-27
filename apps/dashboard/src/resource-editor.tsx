@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {Icon} from "./workpal-chat";
 import {Mark} from "./resource-library";
+import {SkillAssist, SkillFiles, SkillPreview} from "./skill-author";
 import { AutoTextarea } from "./auto-textarea";
 import { ResourcePicker, type PickerItem } from "./resource-picker";
 import {
@@ -11,6 +12,8 @@ import {
 } from "./workpal-api";
 
 const blankSkill: Skill = {
+  name: "",
+  files: {},
   title: "",
   description: "",
   applicability: "",
@@ -30,6 +33,7 @@ const blankAgent: Agent = {
 
 export function ResourceEditor({
   limits, kind,
+  proposal, refresh,
   resource,
   skills,
   onSaved,
@@ -38,14 +42,18 @@ export function ResourceEditor({
   limits: Record<string,number>;
   kind: "skill" | "agent";
   resource?: Resource;
+  proposal?: Skill;
+  refresh: () => void;
   skills: Resource[];
   onSaved: (resource: Resource) => void;
   onClose: () => void;
 }) {
   const [value, setValue] = useState<Skill | Agent>(
-    resource?.content ?? (kind === "skill" ? blankSkill : blankAgent),
+    proposal ?? resource?.content ?? (kind === "skill" ? blankSkill : blankAgent),
   );
-  const [step,setStep]=useState(0);
+  const [step,setStep]=useState(proposal ? 2 : 0);
+  const skill = kind==="skill" ? value as Skill : null;
+  const creator = skills.find(s=>s.id==="builtin-skill-skill-creator" && s.builtin && s.published_version);
   const titles=kind==="skill" ? ["基本信息","工作方法","检查与发布"] : ["基本信息","工作要求","绑定 Skill","检查与发布"];
   const review = titles.length - 1;
   const stepHeading=useRef<HTMLHeadingElement>(null);
@@ -128,12 +136,18 @@ export function ResourceEditor({
         onApply={applySkills}
       /> : <>
 
-      <button type="button" className="lib-back" disabled={busy} onClick={onClose}><Icon name="back"/>返回{resource?"详情":kind==="skill"?" Skill 中心":"智能体中心"}</button>
+      <button type="button" className="lib-back" disabled={busy} onClick={onClose}><Icon name="back"/>返回{proposal?"对话":resource?"详情":kind==="skill"?" Skill 中心":"智能体中心"}</button>
       <header className="lib-editor-title"><Mark icon={kind==="skill"?"skills":"agents"}/><h2>{resource?"编辑":"创建"}{kind==="skill"?" Skill":"智能体"}</h2></header>
       <ol className="lib-steps" aria-label="创建进度">{titles.map((name,i)=><li key={name} aria-current={i===step?"step":undefined} className={i<step?"done":""}><span>{i<step?<Icon name="check"/>:i+1}</span>{name}</li>)}</ol>
+      {skill&&creator&&<SkillAssist skill={skill} creator={creator} refresh={refresh} apply={suggestion=>{
+        setValue(suggestion);setStep(0);setError("");setAdvancedOpen(false);
+      }}/>}
       <form className="lib-stage" onSubmit={e=>{
         e.preventDefault(); if(busy)return;
         setError("");
+        if(skill&&step===1&&Object.keys(skill.files).length&&!skill.name){
+          setError("请为带文件的 Skill 填写目录名。");return;
+        }
         if(step<review)setStep(step+1);else void save(true);
       }}>
         <h3 tabIndex={-1} ref={stepHeading}>{titles[step]}</h3>
@@ -165,6 +179,12 @@ export function ResourceEditor({
         </>}
         {step===1&&(kind === "skill" ? (
             <>
+              <label>Skill 目录名
+                <input aria-label="Skill 目录名" maxLength={64} value={skill!.name} placeholder="例如 weekly-report"
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*" required={!!Object.keys(skill!.files).length}
+                  onChange={e=>update("name",e.target.value)}/>
+                <small>用于打包和调用。使用小写英文、数字和单连字符。仅填写说明时可留空。</small>
+              </label>
               <div className="of-field-heading">
                 <strong>执行步骤</strong>
                 <button
@@ -231,6 +251,7 @@ export function ResourceEditor({
                 />
               </label>
               </details>
+              <SkillFiles skill={skill!} change={setValue}/>
             </>
           ) : (
             <>
@@ -284,6 +305,10 @@ export function ResourceEditor({
 
         {step===review&&<>
           <div className="lib-review"><Mark icon={kind==="skill"?"skills":"agents"}/><div><strong>{value.title}</strong><p>{value.description}</p></div></div>
+          {skill?.name&&<>
+            <SkillPreview skill={skill}/>
+            <small>发布前请核对文件和脚本，移除内部路径、个人信息及密钥。公开后所有成员均可查看并使用这些文件。</small>
+          </>}
           {kind==="agent" && <dl className="lib-review-list">
             <dt>绑定的 Skill</dt><dd>{references.map(r=>(skills.find(s=>s.id===r.id)?.content.title??r.id)).join("、")||"无"}</dd>
           </dl>}

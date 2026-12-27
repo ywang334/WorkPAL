@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "QuestionOption": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "QuestionOption",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "header": {
+      "title": "Header",
+      "type": "string"
+    },
+    "question": {
+      "title": "Question",
+      "type": "string"
+    },
+    "options": {
+      "items": {
+        "$ref": "#/$defs/QuestionOption"
+      },
+      "title": "Options",
+      "type": "array"
+    },
+    "multiple": {
+      "default": false,
+      "title": "Multiple",
+      "type": "boolean"
+    },
+    "custom": {
+      "default": true,
+      "title": "Custom",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "header",
+    "question",
+    "options"
+  ],
+  "title": "QuestionItem",
+  "type": "object"
+}

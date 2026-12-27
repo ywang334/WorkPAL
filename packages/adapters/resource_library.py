@@ -5,9 +5,10 @@ import hashlib
 from sqlalchemy import or_, select
 
 from packages.adapters.assistant_profile import (
-    DOCUMENT_SKILL_IDS,
-    DOCUMENT_SKILLS,
-    document_skill_source,
+    NATIVE_SKILL_IDS,
+    NATIVE_SKILLS,
+    SKILL_ORIGINS,
+    skill_source,
 )
 from packages.adapters.control_assistants import (
     COMMON_INSTRUCTIONS,
@@ -17,6 +18,7 @@ from packages.adapters.control_assistants import (
     CONTROL_CATEGORY,
 )
 from packages.adapters.platform_store import executions, resources, versions
+from packages.adapters.skill_bundle import invalid, skill_tree
 from packages.contracts.common import now, uid
 from packages.contracts.office import AgentContent, ResourceInfo, SkillContent
 from packages.domain.core import DomainError
@@ -27,7 +29,7 @@ CATALOG = select(resources).where(
     or_(
         resources.c.kind != "skill",
         ~resources.c.builtin,
-        resources.c.id.in_(DOCUMENT_SKILL_IDS),
+        resources.c.id.in_(NATIVE_SKILL_IDS),
     )
 )
 
@@ -105,14 +107,17 @@ class ResourceService:
                 )
             ).scalar_one()
         document = None
-        if row["builtin"] and (name := DOCUMENT_SKILL_IDS.get(row["id"])):
-            document = {"name": name}
+        if row["kind"] == "skill" and not detail and content.get("files"):
+            # The catalog is fetched on every conversation refresh. Send scripts only on request.
+            content = {**content, "files": {}}
+        if row["builtin"] and (name := NATIVE_SKILL_IDS.get(row["id"])):
+            document = {"name": name, **SKILL_ORIGINS[name]}
             if detail:
                 try:
-                    document["source"] = document_skill_source(installation_path("catalog"), name)
+                    document["source"] = skill_source(installation_path("catalog"), name)
                 except (OSError, ValueError) as exc:
                     raise DomainError(
-                        "SKILL_UNAVAILABLE", f"无法读取 {name} 的 SKILL.md，请检查文档技能目录。", 503
+                        "SKILL_UNAVAILABLE", f"无法读取 {name} 的 SKILL.md，请检查内置技能目录。", 503
                     ) from exc
         return ResourceInfo(
             id=row["id"],
@@ -160,6 +165,11 @@ class ResourceService:
             .model_validate(content)
             .model_dump(mode="json")
         )
+        if kind == "skill":
+            if value["name"]:
+                skill_tree(value)
+            elif value["files"]:
+                raise invalid("含有附带文件的 Skill 需要填写目录名。")
         if kind == "agent":
             for ref in value["skills"]:
                 row, skill = self.version(ref["id"], ref["version"], user, conn)
@@ -193,7 +203,7 @@ class ResourceService:
                         resource_id=row["id"], version=1, content=value, created_at=now()
                     )
                 )
-            return self.info(row, user, c)
+            return self.info(row, user, c, detail=True)
 
     def update(self, resource_id, user, content, visibility=None, publish=False, key=None):
         import json
@@ -213,7 +223,7 @@ class ResourceService:
                 if previous:
                     if previous != request_hash:
                         raise DomainError("IDEMPOTENCY_CONFLICT", status=409)
-                    return self.info(row, user, c)
+                    return self.info(row, user, c, detail=True)
             value = self.normalize(row["kind"], content, user, c)
             changes = {"draft": value}
             target_visibility = visibility or row["visibility"]
@@ -244,10 +254,11 @@ class ResourceService:
                         key=marker, hash=request_hash, data={"resource_id": resource_id}
                     )
                 )
-            return self.info({**row, **changes}, user, c)
+            return self.info({**row, **changes}, user, c, detail=True)
 
     def dependencies(self, row, content, user, conn, publishing_public=False):
         if row["kind"] == "agent":
+            directories = set()
             for ref in content["skills"]:
                 try:
                     skill_row, skill = self.version(ref["id"], ref["version"], user, conn, bound=True)
@@ -259,6 +270,10 @@ class ResourceService:
                     ) from exc
                 if publishing_public and skill_row["visibility"] != "public":
                     raise DomainError("PRIVATE_DEPENDENCY", "请先将引用的 Skill 发布为公共", 409)
+                if name := skill.get("name"):
+                    if name in directories:
+                        raise invalid(f"绑定了重名的 Skill 目录 {name}，请修改目录名。")
+                    directories.add(name)
 
     def publish(self, resource_id, user):
         with self.p.engine.begin() as c:
@@ -276,7 +291,7 @@ class ResourceService:
                 .where(resources.c.id == resource_id)
                 .values(published_version=version, draft=value)
             )
-            return self.info({**row, "published_version": version, "draft": value}, user, c)
+            return self.info({**row, "published_version": version, "draft": value}, user, c, detail=True)
 
     def state(self, resource_id, user, visibility=None, archived=None):
         with self.p.engine.begin() as c:
@@ -296,7 +311,7 @@ class ResourceService:
                     ).scalar_one()
                     self.dependencies(row, content, user, c, True)
             c.execute(resources.update().where(resources.c.id == resource_id).values(**values))
-            return self.info({**row, **values}, user, c)
+            return self.info({**row, **values}, user, c, detail=True)
 
     def delete(self, resource_id, user):
         """Remove the resource and releases; task messages and files remain independent."""
@@ -366,8 +381,13 @@ class ResourceService:
             for ref in refs:
                 skill_row, skill = self.version(ref["id"], ref["version"], user, c, bound=True)
                 item = {"id": ref["id"], "version": ref["version"], "title": skill["title"]}
-                if skill_row["builtin"] and (name := DOCUMENT_SKILL_IDS.get(ref["id"])):
+                if skill_row["builtin"] and (name := NATIVE_SKILL_IDS.get(ref["id"])):
                     item["native"] = name
+                elif skill.get("name"):
+                    name = skill["name"]
+                    if any(s.get("native") == name for s in skills):
+                        raise invalid(f"绑定了重名的 Skill 目录 {name}，请修改目录名。")
+                    item.update(native=name, bundle=skill_tree(skill))
                 else:
                     item["markdown"] = skill_markdown(skill)
                 skills.append(item)
@@ -396,8 +416,8 @@ class ResourceService:
             ),
         ]
         with self.p.engine.begin() as conn:
-            for resource_id, name in reversed(DOCUMENT_SKILL_IDS.items()):
-                self.release_builtin(conn, admin, "skill", resource_id, DOCUMENT_SKILLS[name])
+            for resource_id, name in reversed(NATIVE_SKILL_IDS.items()):
+                self.release_builtin(conn, admin, "skill", resource_id, NATIVE_SKILLS[name])
             self.release_builtin(conn, admin, "agent", GENERAL_AGENT, dict(
                 title="通用助手",
                 description="支持问答、写作、资料分析、编程和文件处理，可结合任务使用技能和工具。",
@@ -430,8 +450,12 @@ class ResourceService:
     def release_builtin(self, conn, admin, kind, resource_id, content):
         value = self.normalize(kind, content, admin, conn)
         row = conn.execute(select(resources).where(resources.c.id == resource_id)).mappings().first()
-        if row and row["draft"] == value and row["published_version"] and row["builtin"]:
-            return row["published_version"]
+        if row and row["published_version"] and row["builtin"]:
+            previous = row["draft"]
+            if kind == "skill":
+                previous = {"name": "", "files": {}, **previous}
+            if previous == value:
+                return row["published_version"]
 
         # A restored publication pointer may precede newer immutable releases.
         latest = conn.execute(

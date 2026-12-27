@@ -1,4 +1,4 @@
-"""The document skills exposed to an OpenCode workspace."""
+"""The read-only skills exposed to an OpenCode workspace."""
 
 from packages.adapters.catalog import _frontmatter
 
@@ -24,15 +24,37 @@ DOCUMENT_SKILLS = {
         instructions="提取这份 PDF 中的表格，保留原有列名和单位，并标出每张表对应的页码。",
     ),
 }
-DOCUMENT_SKILL_IDS = {"builtin-skill-" + name: name for name in DOCUMENT_SKILLS}
+NATIVE_SKILLS = {
+    **DOCUMENT_SKILLS,
+    "batch-files": dict(
+        title="多文件批量处理",
+        description="分组处理多份文件，逐项核对遗漏和异常，支持批量转换、提取、比对和汇总。",
+        instructions="从这批报表和说明中提取项目进度，合并成一张表，标出数据来源和未能读取的文件。",
+    ),
+    "skill-creator": dict(
+        title="Skill 创建助手",
+        description="从对话或需求整理可复用的 Skill，优化操作说明、编写脚本并生成可审阅的草稿。",
+        instructions="把刚才整理月报的流程做成一个 Skill，保留我纠正过的统计口径。",
+    ),
+}
+NATIVE_SKILL_IDS = {"builtin-skill-" + name: name for name in NATIVE_SKILLS}
+SKILL_ORIGINS = {
+    **{name: dict(category="document", publisher="Anthropic") for name in DOCUMENT_SKILLS},
+    "batch-files": dict(category="general", publisher="WorkPAL", upstream="Qwen Code"),
+    "skill-creator": dict(category="general", publisher="WorkPAL", upstream="Anthropic"),
+}
 
 
-def document_skill_source(catalog, name):
-    if name not in DOCUMENT_SKILLS:
-        raise ValueError("Unknown document skill")
-    source = catalog / "document-skills"
-    original = source / name / "SKILL.md"
-    if source.is_symlink() or original.parent.is_symlink() or original.is_symlink():
+def skill_directory(catalog, name):
+    if name not in NATIVE_SKILLS:
+        raise ValueError("Unknown native skill")
+    return catalog / ("document-skills" if name in DOCUMENT_SKILLS else "workpal-skills") / name
+
+
+def skill_source(catalog, name):
+    folder = skill_directory(catalog, name)
+    original = folder / "SKILL.md"
+    if folder.parent.is_symlink() or folder.is_symlink() or original.is_symlink():
         raise ValueError(f"Invalid skill path: {name}")
     data = original.read_text(encoding="utf-8")
     fields, body = _frontmatter(data)
@@ -41,10 +63,10 @@ def document_skill_source(catalog, name):
     return data
 
 
-def document_skills(catalog):
-    source = catalog / "document-skills"
-    for name in DOCUMENT_SKILLS:
-        document_skill_source(catalog, name)
-        if any(p.is_symlink() for p in (source / name).rglob("*")):
+def native_skills(catalog):
+    for name in NATIVE_SKILLS:
+        folder = skill_directory(catalog, name)
+        skill_source(catalog, name)
+        if any(p.is_symlink() for p in folder.rglob("*")):
             raise ValueError(f"Invalid offline skill resource: {name}")
-        yield source / name, "/skills/" + name
+        yield folder, "/skills/" + name

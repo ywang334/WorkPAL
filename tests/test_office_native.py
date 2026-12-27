@@ -11,7 +11,8 @@ from apps.orchestrator.config import Settings
 from apps.orchestrator.workflow import QueuedWorkflow, WorkflowRuntime
 from packages.adapters.assistant_profile import (
     DOCUMENT_SKILLS,
-    document_skills,
+    NATIVE_SKILLS,
+    native_skills,
 )
 from packages.adapters.chat_context import ASSISTANT_TOOLS
 from packages.adapters.opencode import OpenCodeClient
@@ -52,10 +53,11 @@ def rules():
 
 
 def test_document_skill_mounts_use_the_full_bundled_tree():
-    folders = dict(document_skills(ROOT / "catalog"))
-    assert set(folders.values()) == {"/skills/" + name for name in DOCUMENT_SKILLS}
+    folders = dict(native_skills(ROOT / "catalog"))
+    assert set(folders.values()) == {"/skills/" + name for name in NATIVE_SKILLS}
     for path, target in folders.items():
-        assert path == ROOT / "catalog/document-skills" / target.split("/")[-1]
+        directory = "workpal-skills" if target in ("/skills/batch-files", "/skills/skill-creator") else "document-skills"
+        assert path == ROOT / "catalog" / directory / target.split("/")[-1]
         assert (path / "SKILL.md").read_text().count("```") % 2 == 0
 
 
@@ -89,7 +91,7 @@ def test_host_rejects_execution_even_with_an_active_turn(office):
 
     async def reply(snapshot, message, files, token, on_session):
         on_session("ses_test")
-        for name in ("run_python", "run_javascript", "run_document"):
+        for name in ("python", "node", "bash"):
             with pytest.raises(DomainError) as error:
                 await engine.call(token, name, {"code": "print(42)"})
             assert error.value.status == 403
@@ -109,17 +111,17 @@ def test_progress_reveals_only_document_skill_name_once():
     assert progress == ["已加载文档技能 · pdf"]
 
 
-def test_local_progress_only_exposes_activity_and_attachment_count():
+def test_native_progress_keeps_commands_private():
     progress = []
     step = ChatStep("job", "text", "assistant", "parent", on_progress=progress.append)
     step.begin_message("msg")
     for status in ("pending", "running", "running", "completed", "completed"):
         step.part({
-            "id": "local", "messageID": "msg", "type": "tool", "tool": "workpal_run_python",
-            "state": {"status": status, "input": {"file_ids": ["private"], "code": "private"}},
+            "id": "local", "messageID": "msg", "type": "tool", "tool": "bash",
+            "state": {"status": status, "input": {"command": "echo private", "description": "private"}},
         })
     assert progress == [
-        "正在准备运行 Python", "正在隔离环境中运行 Python，处理 1 个文件", "已取得代码运行结果", "正在思考"
+        "正在准备沙箱命令", "正在沙箱中执行命令", "已取得命令执行结果", "正在思考"
     ]
     step.begin_message("next")
     assert step.used_tools and not step.tool_parts
@@ -268,12 +270,12 @@ def test_tool_outputs_survive_length_without_duplicate_writes(office, exhausted)
         sent.append(body["messageID"])
         assert "context_token" not in str(body) and token not in str(body)
         if len(sent) == 1:
-            await sample_turn(app.state.chat, token, "run_python", {
+            await sample_turn(app.state.chat, token, "python", {
                 "code": "from docx import Document; doc=Document(); doc.add_paragraph('任务材料'); doc.save('记录.docx')"
             })
         result = assistant(body["messageID"], "length" if len(sent)==1 or exhausted else "stop", "完成")
         if len(sent) == 1:
-            result["parts"].insert(0, {"type": "tool", "tool": "workpal_run_python"})
+            result["parts"].insert(0, {"type": "tool", "tool": "bash"})
         return result
     runtime.api = api
     token = None

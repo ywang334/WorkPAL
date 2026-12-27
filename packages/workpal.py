@@ -32,6 +32,8 @@ def request_body_limit(path: str, method: str) -> int:
     """Maximum HTTP body size, including multipart overhead, at both entry points."""
     settings = configuration()
     mib = 1024 * 1024
+    if path.startswith("/api/v1/lychee/"):
+        return min(2 * mib, settings["transport"]["request_bytes"])
     if path.startswith(
         (
             "/api/v1/requirements/",
@@ -50,7 +52,9 @@ def request_body_limit(path: str, method: str) -> int:
         return int(os.getenv("OFFICE_MAX_FILE_BYTES", settings["uploads"]["file_bytes"])) + mib
     if path.startswith("/api/v1/st-runs"):
         return max(12 * mib, settings["engineering"]["st_chars"] * 6 + 65536)
-    if path.startswith(
+    if (path.startswith("/api/v1/executions/") and (
+        path.endswith("/messages") or "/questions/" in path
+    )) or path.startswith(
         (
             "/api/v1/skills",
             "/api/v1/agents",

@@ -5,16 +5,19 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from apps.orchestrator.config import Settings
 from apps.orchestrator.main import create_app
-from packages.adapters.assistant_sandbox import isolated_client
+from packages.adapters.assistant_sandbox import isolated_client, start
 from packages.adapters.example import ExampleObservationSource
 from packages.adapters.model_config import ModelService, ProjectModel
 from packages.adapters.opencode import OpenCodeClient
+from packages.domain.core import DomainError
 from tests.fakes import FakeClient
 from tests.test_office_platform import PASSWORD, headers, login, register, upload, wait_execution
 
@@ -53,6 +56,52 @@ async def shell(client, sid, command):
     tool = ans["parts"][0]["state"]
     assert tool["status"] == "completed"
     return tool["output"]
+
+
+@pytest.mark.asyncio
+async def test_startup_retries_stalled_health_read_and_waits_for_positive_confirmation():
+    timeouts = []
+
+    def health(request):
+        assert request.method == "GET" and request.url.path == "/global/health"
+        timeouts.append(request.extensions["timeout"]["read"])
+        if len(timeouts) <= 5:
+            raise httpx.ReadTimeout("listener is starting")
+        if len(timeouts) == 6:
+            return httpx.Response(200, json={"healthy": False})
+        return httpx.Response(200, json={"healthy": True})
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(health), base_url="http://test"
+    ) as http:
+        await start(SimpleNamespace(http=http), SimpleNamespace(returncode=None))
+    assert len(timeouts) == 7
+    assert timeouts[0] < 0.5
+    assert timeouts == sorted(timeouts) and timeouts[-1] == 2
+
+
+@pytest.mark.asyncio
+async def test_startup_stops_when_process_exits_or_task_is_cancelled():
+    proc = SimpleNamespace(returncode=1)
+    pending = asyncio.Event()
+
+    async def wait_for_server(request):
+        pending.set()
+        await asyncio.Future()
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(wait_for_server), base_url="http://test"
+    ) as http:
+        client = SimpleNamespace(http=http)
+        with pytest.raises(DomainError) as err:
+            await start(client, proc)
+        assert err.value.code == "SANDBOX_UNAVAILABLE" and not pending.is_set()
+        proc.returncode = None
+        task = asyncio.create_task(start(client, proc))
+        await asyncio.wait_for(pending.wait(), 2)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
 
 
 @pytest.mark.asyncio
@@ -126,7 +175,8 @@ async def test_native_namespaces_concurrent_users_and_restart(tmp_path):
 
 
 @pytest.fixture
-def model():
+def model(request):
+    scripted = getattr(request, "param", None)
     observed = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -140,19 +190,29 @@ def model():
             messages = req["messages"]
             calls = sum(m["role"] == "tool" for m in messages)
             tool = None
-            if "跨语言工作区" in str(messages) and names:
-                steps = [
-                    (
-                        "workpal_load_tools",
+            user = next((str(m["content"]) for m in messages if m["role"] == "user"), "")
+            if scripted is not None:
+                tool = scripted(messages, names)
+            elif "委派工具验证" in user and names:
+                if calls == 0:
+                    tool = ("workpal_load_tools", {"names": ["task"]})
+                elif calls == 1 and "task" in names:
+                    tool = (
+                        "task",
                         {
-                            "names": [
-                                "bash",
-                                "workpal_run_python",
-                                "workpal_run_javascript",
-                                "workpal_run_document",
-                            ]
+                            "description": "核对命令结果",
+                            "subagent_type": "general",
+                            "prompt": "子任务工具验证",
                         },
-                    ),
+                    )
+            elif "子任务工具验证" in user and names:
+                if calls == 0:
+                    tool = ("workpal_load_tools", {"names": ["bash"]})
+                elif calls == 1 and "bash" in names:
+                    tool = ("bash", {"command": "echo child-sandbox-42", "description": "验证命令"})
+            elif "跨语言工作区" in str(messages) and names:
+                steps = [
+                    ("workpal_load_tools", {"names": ["bash"]}),
                     (
                         "bash",
                         {
@@ -162,39 +222,46 @@ def model():
                         },
                     ),
                     (
-                        "workpal_run_python",
+                        "bash",
                         {
-                            "file_ids": ["doc"],
-                            "code": """
+                            "description": "用 Python 读取授权附件，生成工作簿",
+                            "command": """python3 - <<'PYCODE'
 import subprocess, os
 from pathlib import Path
+import openpyxl
 assert Path('wd').read_text().strip() == os.getcwd()
 assert Path('/tmp/shared').read_text().strip() == os.readlink('/proc/self/ns/mnt')
-Path('one').write_text(Path(inputs[0]).read_text() + subprocess.check_output(['cat','nested'],text=True))
-""",
+source = Path('/inputs/doc/source.txt').read_text()
+Path('one').write_text(source + subprocess.check_output(['cat','nested'],text=True))
+book = openpyxl.Workbook()
+book.active.title = '核对表'
+book.active.append([source.strip()])
+book.save('/tmp/表 格.xlsx')
+PYCODE""",
                         },
                     ),
                     (
-                        "workpal_run_javascript",
+                        "bash",
                         {
-                            "code": """
+                            "description": "用 Node.js 继续处理临时文件",
+                            "command": """node - <<'JSCODE'
+const fs = require('node:fs')
 const namespace = fs.readFileSync('/tmp/shared', 'utf8').trim()
 if (fs.readlinkSync('/proc/self/ns/mnt') !== namespace) throw Error('different namespace')
 const content = require('node:child_process').execFileSync('cat', ['one'])
-await fs.promises.writeFile('two', content + 'Node')
-"""
+fs.writeFileSync('two', content + 'Node')
+JSCODE""",
                         },
                     ),
                     (
-                        "workpal_run_document",
+                        "bash",
                         {
-                            "commands": [
-                                [
-                                    "bash",
-                                    "-ec",
-                                    'test "$(readlink /proc/self/ns/mnt)" = "$(cat /tmp/shared)" && cat two > /output/结果.txt',
-                                ],
-                            ]
+                            "description": "核对工作表和单元格，写入交付目录",
+                            "command": "set -e; command -v markitdown; "
+                            'markitdown "/tmp/表 格.xlsx" -o /tmp/result.md; '
+                            "grep 核对表 /tmp/result.md; grep 读取附件 /tmp/result.md; "
+                            'test "$(readlink /proc/self/ns/mnt)" = "$(cat /tmp/shared)"; '
+                            "cat two > /output/结果.txt",
                         },
                     ),
                     ("bash", {"command": "cat /output/结果.txt", "description": "检查交付物"}),
@@ -217,23 +284,32 @@ await fs.promises.writeFile('two', content + 'Node')
                 tool = ("workpal_read_resource", {"resource": "files"})
             delta = {"role": "assistant"}
             if tool:
+                choices = tool if isinstance(tool, list) else [tool]
                 delta["tool_calls"] = [
                     dict(
-                        index=0,
-                        id=f"call_{calls}",
+                        index=i,
+                        id=f"call_{calls + i}",
                         type="function",
                         function={
-                            "name": tool[0],
-                            "arguments": json.dumps(tool[1], ensure_ascii=False),
+                            "name": name,
+                            "arguments": json.dumps(arguments, ensure_ascii=False),
                         },
                     )
+                    for i, (name, arguments) in enumerate(choices)
                 ]
             else:
                 delta["content"] = "检查完成"
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
-            for body, finish in [(delta, None), ({}, "tool_calls" if tool else "stop")]:
+            chunks = [(delta, None), ({}, "tool_calls" if tool else "stop")]
+            if tool and not calls and any("读取我的文件" in str(m.get("content")) for m in messages):
+                chunks[:0] = [
+                    ({"reasoning_content": "先检查"}, None),
+                    ({"reasoning_content": "文件格式。"}, None),
+                    ({"content": "我会核对附件。"}, None),
+                ]
+            for body, finish in chunks:
                 event = dict(
                     id="chatcmpl-test",
                     object="chat.completion.chunk",
@@ -241,6 +317,8 @@ await fs.promises.writeFile('two', content + 'Node')
                     created=1234,
                     choices=[dict(index=0, delta=body, finish_reason=finish)],
                 )
+                if finish:
+                    event["usage"] = dict(prompt_tokens=37, completion_tokens=13, total_tokens=50)
                 self.wfile.write(("data: " + json.dumps(event) + "\n\n").encode())
             self.wfile.write(b"data: [DONE]\n\n")
 
@@ -291,19 +369,41 @@ def test_chat_native_bash_callback_delivery_and_followup(tmp_path, model):
 
             greeting = send("你好", [])
             assert not greeting["files"]
+            assert "正在准备独立工作环境" in [event["label"] for event in greeting["events"]]
+            key = (app.state.platform.admin_id(), cid)
+            sandbox = chat.sandboxes.idle[key][0]
+            pid = sandbox.proc.pid
+            assert not (sandbox.turn_dir / "relay.sock").exists()
             first = send("读取我的文件", [fid])
+            assert chat.sandboxes.idle[key][0].proc.pid == pid
             labels = [event["label"] for event in first["events"]]
+            assert "正在准备独立工作环境" not in labels
             pos = -1
             for stage in (
-                "正在准备独立工作环境", "正在思考", "正在加载所需工具", "正在沙箱中执行命令",
-                "正在读取授权资料", "正在保存会话和文件", "任务已完成",
+                "正在载入本轮附件",
+                "正在思考",
+                "正在加载所需工具",
+                "正在沙箱中执行命令",
+                "正在读取授权资料",
+                "正在保存会话和文件",
+                "任务已完成",
             ):
                 pos = labels.index(stage, pos + 1)
             assert len(first["files"]) == 1
+            record = f"/api/v1/executions/{first['id']}/notes"
+            notes = c.get(record).json()
+            assert [(n["kind"], n["text"]) for n in notes] == [
+                ("reasoning", "先检查文件格式。"), ("message", "我会核对附件。")
+            ]
             download = first["files"][0]["download_url"]
             assert c.get(download).content == "42\n中文内容".encode()
             again = send("复述上一轮的回答", [])
             assert again["result"]["message"] == "检查完成" and not again["files"]
+            assert c.get(f"/api/v1/executions/{again['id']}/notes").json() == []
+            assert c.get(record).json() == notes
+            assert chat.sandboxes.idle[key][0].proc.pid == pid
+            assert not any("恢复会话" in e["label"] or "独立工作环境" in e["label"]
+                           for e in again["events"])
             requests = [
                 r
                 for path, auth, r in observed
@@ -327,13 +427,35 @@ def test_chat_native_bash_callback_delivery_and_followup(tmp_path, model):
                 "bash",
                 "skill",
                 "write",
-                "workpal_run_python",
+                "task",
                 "workpal_inspect_visual",
             } <= set(index)
-            assert "workpal_load_tools" not in index
-            assert len(json.dumps(requests[0]["tools"], ensure_ascii=False).encode()) < 1200
+            assert "question" in index
+            assert {n for n in index if n.startswith("workpal_")} == {
+                "workpal_inspect_visual",
+                "workpal_read_resource",
+            }
+            description = requests[0]["tools"][0]["function"]["description"]
+            assert all(f"- {name} — " in description for name in index)
+            assert all(hint in description for hint in ("Python 3", "Node.js", "agent"))
+            assert "Usage:" not in description
+            assert len(json.dumps(requests[0]["tools"], ensure_ascii=False).encode()) < 2048
+            assert "- bash — " not in requests[2]["tools"][0]["function"]["description"]
+            assert description == requests[-1]["tools"][0]["function"]["description"]
             assert c.get("/api/v1/tools").status_code == 404
+            assert c.post(
+                "/api/v1/storage/delete", headers=headers(c), json={"file_ids": [fid]}
+            ).is_success
+            assert sandbox.proc.returncode is not None and not chat.sandboxes.idle
+            assert not Path(sandbox.inputs.name).exists()
+            restored = send("继续刚才的对话", [])
+            assert "正在恢复会话并载入文件" in [event["label"] for event in restored["events"]]
+            sandbox = chat.sandboxes.idle[key][0]
+            assert sandbox.proc.pid != pid and fid not in sandbox.files
+            assert c.get(download).content == "42\n中文内容".encode()
             assert c.delete(url, headers=headers(c)).is_success
+            assert c.get(record).status_code == 404
+            assert not chat.sandboxes.idle and sandbox.proc.returncode is not None
             c.portal.call(chat.sessions.cleanup)
             assert not list((tmp_path / "native").rglob("*.db"))
             register(c, "another")
@@ -344,8 +466,6 @@ def test_chat_native_bash_callback_delivery_and_followup(tmp_path, model):
 
 @pytest.mark.asyncio
 async def test_cancel_and_reject_symlink_keep_previous_snapshot(tmp_path):
-    from packages.domain.core import DomainError
-
     base = OpenCodeClient(config(tmp_path))
     state = tmp_path / "thread.db"
     started = asyncio.Event()
@@ -395,10 +515,7 @@ async def test_cancel_and_reject_symlink_keep_previous_snapshot(tmp_path):
 
 @pytest.mark.asyncio
 async def test_private_relay_rejects_unbound_model_and_other_turn(tmp_path):
-    from types import SimpleNamespace
     from unittest.mock import AsyncMock
-
-    import httpx
 
     from apps.orchestrator.chat_gateway import ChatGateway
     from packages.adapters.assistant_relay import routes
@@ -429,7 +546,7 @@ async def test_private_relay_rejects_unbound_model_and_other_turn(tmp_path):
         assert (
             await c.post(tool_url, headers={"X-WorkPAL-Tool-Key": "turn-key"}, json=body)
         ).status_code == 403
-        for name in ("run_python", "run_javascript", "run_document"):
+        for name in ("python", "node", "bash"):
             response = await c.post(
                 "/internal/v1/assistant/tools/" + name,
                 headers={"X-WorkPAL-Tool-Key": "turn-key"},
@@ -496,16 +613,53 @@ async def test_document_skill_loaded_by_opencode_with_code_and_vision_disabled(
                 "edit",
                 "write",
                 "workpal_inspect_visual",
-                "workpal_run_document",
-                "workpal_run_python",
-                "workpal_run_javascript",
             }
+            catalog = tools["workpal_load_tools"]["description"]
+            assert "- read — " in catalog
+            assert all(
+                n not in catalog for n in ("- bash — ", "Python", "inspect_visual", "- skill — ")
+            )
     finally:
         await base.close()
 
 
 @pytest.mark.asyncio
-async def test_plugins_share_native_workspace_and_can_start_nested_bwrap(
+async def test_native_subagent_can_discover_and_load_shell(tmp_path, model):
+    from packages.adapters.chat_context import TurnResources
+
+    port, observed = model
+    base = OpenCodeClient(config(tmp_path, port))
+    base.ready = True
+    snapshot = {"id": "general", "content": {}, "skills": []}
+    resources = TurnResources(snapshot, [])
+    snapshot["_resources"] = resources
+    try:
+        async with isolated_client(base, tools=resources.tools, stream_events=True) as chat:
+            answer = await chat.chat_turn(
+                snapshot, {"content": "委派工具验证", "files": []}, [], "test", lambda _: None
+            )
+        assert answer == "检查完成"
+        requests = [r for _, _, r in observed if r.get("tools")]
+        assert {r["model"] for r in requests} == {"demo"}
+        assert "- task — " in requests[0]["tools"][0]["function"]["description"]
+        child = [
+            r
+            for r in requests
+            if any(
+                m["role"] == "user" and "子任务工具验证" in str(m["content"]) for m in r["messages"]
+            )
+        ]
+        assert "- bash — " in child[0]["tools"][0]["function"]["description"]
+        assert all(t["function"]["name"] != "bash" for t in child[0]["tools"])
+        assert any(t["function"]["name"] == "bash" for t in child[1]["tools"])
+        assert "child-sandbox-42" in child[-1]["messages"][-1]["content"]
+        assert 'state="completed"' in requests[-1]["messages"][-1]["content"]
+    finally:
+        await base.close()
+
+
+@pytest.mark.asyncio
+async def test_native_bash_shares_workspace_with_python_node_and_document_commands(
     tmp_path, model, monkeypatch
 ):
     from packages.adapters.chat_context import TurnResources
@@ -530,7 +684,7 @@ async def test_plugins_share_native_workspace_and_can_start_nested_bwrap(
 
     async def invoke(name, body):
         callbacks.append(name)
-        raise AssertionError("Local plugins do not use the resource gateway")
+        raise AssertionError("Native commands do not use the resource gateway")
 
     async def publish(products):
         delivered.update({name: p.read_text() for p, name in products})
@@ -558,5 +712,6 @@ async def test_plugins_share_native_workspace_and_can_start_nested_bwrap(
         assert len(launched) == 1 and not callbacks
         assert delivered == {"结果.txt": "读取附件\nnested-ok\nNode"}, answers
         assert "nested-ok" in str(answers[-1])
+        assert all(s in str(answers[-2]) for s in ("/bin/markitdown", "核对表", "读取附件"))
     finally:
         await base.close()

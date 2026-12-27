@@ -9,6 +9,14 @@
     "tailnet_gateway_port": null,
     "origin_aliases": []
   },
+  "modules": {
+    "lychee": true
+  },
+  "lychee": {
+    "model_service": "",
+    "embedding_url": "",
+    "document_import_python": ""
+  },
   "user_management": {
     "storage_quota_gb": 50
   },
@@ -19,8 +27,10 @@
     "per_user": 8
   },
   "sessions": {
+    "history_retention_days": 30,
     "startup_seconds": 300,
-    "save_seconds": 300
+    "save_seconds": 300,
+    "idle_seconds": 900
   },
   "model_access": {
     "local_providers": [

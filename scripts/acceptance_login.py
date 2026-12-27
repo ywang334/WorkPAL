@@ -8,7 +8,7 @@ async def acceptance_login(client, base):
     info = await client.get("/api/v1/auth/me")
     info.raise_for_status()
     if not info.json()["initialized"]:
-        raise SystemExit("请先停服执行 deploy.sh init-admin 创建管理员")
+        raise SystemExit("请先停服执行 ./run init-admin 创建管理员")
     username = os.getenv("OFFICE_SMOKE_USERNAME") or input("验收账号：").strip()
     password = os.getenv("OFFICE_SMOKE_PASSWORD") or getpass.getpass("账号密码：")
     response = await client.post(

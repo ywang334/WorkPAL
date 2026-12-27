@@ -56,12 +56,13 @@ test('执行时逐步显示真实活动，结束后在回答末尾显示总耗�
   await expect(current).toHaveAttribute('aria-expanded','false');
   await expect(details).toHaveCount(0);
   await expect(active).not.toContainText('已用时');
-  await expect(current).toHaveText('正在隔离环境中运行 Python',{timeout:15000});
+  await expect(current).toHaveText('正在沙箱中执行命令',{timeout:15000});
   const live=active.locator('.wp-live'),intro='我先计算表达式，再整理结果。';
   await expect(live).toHaveText(intro);
   await current.focus();await page.keyboard.press('Enter');
   await expect(details).toContainText('已收到请求');
-  await expect(details).toContainText('正在隔离环境中运行 Python');
+  await expect(details).toContainText('正在沙箱中执行命令');
+  await expect(details.locator('.wp-step-note')).toHaveText(['核对表达式的两个输入值。',intro]);
   await expect(details).toHaveCSS('border-left-width','0px');
   await expect(current).toHaveText('正在思考',{timeout:15000});
   await expect(live).toHaveText(intro);
@@ -79,16 +80,44 @@ test('执行时逐步显示真实活动，结束后在回答末尾显示总耗�
   const finished=await footer.innerText();
   await footer.getByRole('button').click();
   await expect(footer.getByRole('list',{name:'执行步骤'})).toHaveCSS('border-left-width','0px');
+  await expect(footer.locator('.wp-step-note')).toHaveText(['核对表达式的两个输入值。',intro,'检查计算结果。']);
+  await expect(footer).not.toContainText('公开回复已完成。');
+  await expect(page.locator('article.assistant')).not.toContainText('检查计算结果。');
   const steps=footer.locator('li');
   const labels=await steps.allTextContents();
   let last=-1;
-  for(const event of ['思考','生成回答','正在隔离环境中运行 Python','已取得代码运行结果','思考','生成回答','任务已完成']){
+  for(const event of ['思考','阶段回复','正在沙箱中执行命令','已取得命令执行结果','思考','生成回答','任务已完成']){
     last=labels.findIndex((label,i)=>i>last && label.includes(event));
     expect(last,event).toBeGreaterThanOrEqual(0);
   }
   await page.reload();
   await expect(footer).toHaveText(finished);
   await footer.getByRole('button').click();await expect(footer.locator('li')).toHaveText(labels);
+});
+
+test('展开的执行记录在任务完成时保持打开，窄屏可回看每段内容',async({page,request})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width:390,height:844});
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  let reads=0;
+  page.on('request',req=>{if(req.url().endsWith('/notes')) reads++;});
+  await page.goto('/');
+  await page.getByRole('textbox',{name:'任务要求'}).fill('验证流式状态');
+  await page.getByRole('button',{name:'发送消息'}).click();
+  const current=page.locator('.wp-turn-head');
+  await expect(current).toHaveText('正在思考',{timeout:15000});
+  expect(reads).toBe(0);
+  await current.click();
+  const notes=page.locator('.wp-step-note');
+  await expect(notes.first()).toHaveText('核对表达式的两个输入值。');
+  await expect(page.locator('.wp-turn-active .wp-step-note')).toHaveText(
+    ['核对表达式的两个输入值。','我先计算表达式，再整理结果。','检查计算结果。'],{timeout:20000});
+  const footer=page.locator('.wp-turn-finished .wp-progress').first();
+  await expect(footer).toHaveAttribute('aria-expanded','true',{timeout:30000});
+  await expect(notes).toHaveText(['核对表达式的两个输入值。','我先计算表达式，再整理结果。','检查计算结果。']);
+  expect(await notes.evaluateAll(items=>items.every(el=>el.scrollWidth <= el.clientWidth))).toBeTruthy();
+  await footer.click();
+  await expect(notes).toHaveCount(0);
 });
 
 test('附件状态关联实际处理的文件，运行中与结束后的步骤默认折叠',async({page,request})=>{
@@ -102,7 +131,7 @@ test('附件状态关联实际处理的文件，运行中与结束后的步骤�
   await page.getByRole('textbox',{name:'任务要求'}).fill('CSV转Excel');
   await page.getByRole('button',{name:'发送消息'}).click();
   const active=page.locator('.wp-turn-active');
-  const current=active.getByRole('button',{name:'正在隔离环境中运行 Python，处理 1 个文件'});
+  const current=active.getByRole('button',{name:'正在沙箱中执行命令'});
   await expect(current).toBeVisible({timeout:15000});
   await expect(active.getByRole('list')).toHaveCount(0);
   await current.click();
@@ -165,6 +194,38 @@ for(const width of [1440,390]){
   });
 }
 
+test('执行中可回车和点击补充要求，刷新后只有一处进度',async({page,request})=>{
+  test.setTimeout(60000);
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'任务要求'});
+  await input.fill('验证执行中补充');
+  await input.press('Enter');
+  const stop=page.getByRole('button',{name:'停止生成'});
+  const send=page.getByRole('button',{name:'发送补充要求'});
+  await expect(stop).toBeVisible();
+  await expect(send).toBeDisabled();
+  await input.fill('按季度汇总');
+  await input.press('Shift+Enter');
+  await expect(input).toHaveValue('按季度汇总\n');
+  await input.press('Enter');
+  await expect(page.locator('.wp-user-bubble')).toHaveText(['验证执行中补充','按季度汇总']);
+  await expect(page.locator('.wp-turn-head')).toHaveCount(1);
+  await page.reload();
+  await expect(stop).toBeVisible();
+  await expect(page.locator('.wp-turn-head')).toHaveCount(1);
+  await page.setViewportSize({width:360,height:800});
+  await input.fill('金额用万元');
+  await expect(send).toBeInViewport();
+  await expect(stop).toBeInViewport();
+  await send.click();
+  await expect(page.locator('article.assistant')).toContainText('已按要求调整：按季度汇总，金额用万元');
+  await page.reload();
+  await expect(page.locator('.wp-user-bubble')).toHaveText(['验证执行中补充','按季度汇总','金额用万元']);
+  await expect(page.locator('.wp-turn-finished')).toHaveCount(1);
+  await expect(page.getByRole('button',{name:'发送消息'})).toBeVisible();
+});
+
 test('停止生成后在最后一步显示固定耗时，重新打开仍可查看记录',async({page,request})=>{
   test.setTimeout(60000);
   await page.context().addCookies((await loginForBrowser(request)).cookies);
@@ -200,4 +261,69 @@ test('旧会话和失败任务以各自的结束记录计算耗时，普通消�
   await expect(completed).toHaveText('已用时 1 分 3 秒');
   await completed.click();await expect(page.locator('.wp-steps')).not.toContainText('思考');
   await expect(page.locator('article.user + .wp-turn-finished .wp-progress')).toHaveText('处理失败 · 已用时 2 分 7 秒');
+});
+
+test('原生提问刷新可见，填写中可补充要求，多选和自定义内容按顺序提交',async({page,request})=>{
+  test.setTimeout(60000);
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'任务要求'});
+  await input.fill('验证原生提问');
+  await input.press('Enter');
+  const card=page.locator('.wp-question');
+  await expect(page.locator('.wp-turn-head')).toHaveText('等待你确认',{timeout:15000});
+  await expect(card).toContainText('报表中的金额采用哪种单位？');
+  await page.reload();
+  await expect(card).toContainText('1 / 2');
+  await expect(card).toContainText('适合查看各区域汇总金额');
+  const next=card.getByRole('button',{name:'下一题'});
+  await expect(next).toBeDisabled();
+  await expect(card.getByRole('radio').first()).toHaveCSS('width','16px');
+  await expect(card.locator('label').first()).toHaveCSS('flex-direction','row');
+  await card.getByRole('radio',{name:/万元/}).check();
+  const extra=card.getByRole('textbox',{name:'自定义回答'});
+  await extra.fill('千元');
+  await expect(card.getByRole('radio',{name:/万元/})).not.toBeChecked();
+  await card.getByRole('radio',{name:/万元/}).check();
+  await expect(extra).toHaveValue('');
+  await next.click();
+  await expect(card).toContainText('2 / 2');
+  await page.setViewportSize({width:360,height:680});
+  const submit=card.getByRole('button',{name:'提交回答'});
+  await expect(submit).toBeDisabled();
+  for(const name of ['华东','华南'])await card.getByRole('checkbox',{name}).check();
+  await extra.fill('华北');
+  await input.fill('另附原始表');
+  await input.press('Enter');
+  await expect(page.locator('.wp-user-bubble')).toHaveText(['验证原生提问','另附原始表']);
+  await expect(page.locator('.wp-turn-head')).toHaveText('等待你确认');
+  await expect(extra).toHaveValue('华北');
+  await card.getByRole('button',{name:'上一题'}).click();
+  await expect(card.getByRole('radio',{name:/万元/})).toBeChecked();
+  await next.click();
+  await expect(extra).toHaveValue('华北');
+  await expect(submit).toBeInViewport();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await submit.click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('article.assistant')).toHaveText(/已确认 万元，华东、华南、华北/);
+  await page.reload();
+  await expect(card).toHaveCount(0);
+  await page.locator('.wp-turn-finished button.wp-progress').click();
+  await expect(page.locator('.wp-confirmation')).toHaveText(['报表中的金额采用哪种单位？ 万元','需要统计哪些区域？ 华东、华南、华北']);
+});
+
+test('跳过原生提问会继续任务，停止生成会关闭问题',async({page,request})=>{
+  await page.context().addCookies((await loginForBrowser(request)).cookies);
+  await page.goto('/');
+  const input=page.getByRole('textbox',{name:'任务要求'});
+  for(const action of ['跳过本组','停止生成']){
+    await input.fill('验证原生提问');
+    await input.press('Enter');
+    await expect(page.locator('.wp-question')).toBeVisible();
+    await page.getByRole('button',{name:action}).click();
+    await expect(page.locator('.wp-question')).toHaveCount(0);
+    if(action==='跳过本组')await expect(page.locator('article.assistant')).toContainText('已跳过本组问题');
+    else await expect(page.locator('.wp-turn-finished').last()).toContainText('已取消');
+  }
 });

@@ -14,6 +14,7 @@ from pathlib import Path
 # No data directory, runtime state, user catalog or site service unit is replaced.
 PROGRAM = (
     "apps",
+    "lychee_rag",
     "bin",
     "packages",
     "runtime",
@@ -33,6 +34,7 @@ PROGRAM = (
     "docs/验收.md",
     "catalog/workflow-mcp.json",
     "catalog/document-skills",
+    "catalog/workpal-skills",
     "catalog/.opencode/agents/assistant.md",
 )
 

@@ -13,21 +13,23 @@ from packages.domain.core import DomainError
 from packages.site_settings import resolve_settings
 from scripts.package_workpal import site_config
 from scripts.workpal_update import site_config as upgrade
-from tests.workspace import sample_turn
 from tests.test_office_conversion_review import conversation, turn
-from tests.test_office_platform import submit_agent
-
-def generate(client, arguments, succeeds=True):
-    code=f"open({arguments['filename']!r},'w').write({arguments['content']!r})"
-    resp=submit_agent(client,json={"tool":"run_python","arguments":{"code":code}},headers=headers(client))
-    result=wait_execution(client,resp.json()["id"])
-    assert result["status"]==("succeeded" if succeeds else "failed")
-    return result
-from tests.test_office_platform import headers, register, upload, wait_execution
+from tests.test_office_platform import headers, register, submit_agent, upload, wait_execution
 from tests.test_office_platform import office as office_fixture
+from tests.workspace import sample_turn
 
 office = office_fixture
 BASE = "/api/v1/storage"
+
+
+def generate(client, arguments, succeeds=True):
+    code = f"open({arguments['filename']!r},'w').write({arguments['content']!r})"
+    resp = submit_agent(
+        client, json={"tool": "python", "arguments": {"code": code}}, headers=headers(client)
+    )
+    result = wait_execution(client, resp.json()["id"])
+    assert result["status"] == ("succeeded" if succeeds else "failed")
+    return result
 
 
 def remove(client, ids, key=None):
@@ -49,7 +51,7 @@ def test_quota_configuration():
 def test_quota_exact_retry_isolation_delete_and_reuse(office, monkeypatch):
     app, client = office
     assert client.get(BASE).json()["quota_bytes"] == 50 * 1024**3
-    monkeypatch.setattr(personal_storage, "quota_bytes", lambda: 5)
+    monkeypatch.setattr(personal_storage, "quota_bytes", lambda c, owner: 5)
     data = {"file": ("账目.txt", b"12345")}
 
     def send():
@@ -141,7 +143,7 @@ def test_concurrent_writes_and_batch_all_or_nothing(office, monkeypatch, tmp_pat
     app, client = office
     service = app.state.chat.files
     owner = client.get("/api/v1/auth/me").json()["user"]["id"]
-    monkeypatch.setattr(personal_storage, "quota_bytes", lambda: 5)
+    monkeypatch.setattr(personal_storage, "quota_bytes", lambda c, owner: 5)
     path = tmp_path / "in.txt"
     path.write_bytes(b"123")
     with pytest.raises(DomainError, match="个人空间"):
@@ -169,7 +171,7 @@ def test_full_space_allows_chat_protects_busy_input_and_signals_tool_failure(off
 
     app, client = office
     file = upload(client, raw=b"123")
-    monkeypatch.setattr(personal_storage, "quota_bytes", lambda: 2)
+    monkeypatch.setattr(personal_storage, "quota_bytes", lambda c, owner: 2)
     ready, release = threading.Event(), threading.Event()
 
     async def answer(*args):
@@ -199,12 +201,12 @@ def test_full_space_allows_chat_protects_busy_input_and_signals_tool_failure(off
 
 def test_real_sandbox_overflow_has_no_partial_artifacts(office, monkeypatch):
     app, client = office
-    monkeypatch.setattr(personal_storage, "quota_bytes", lambda: 5)
+    monkeypatch.setattr(personal_storage, "quota_bytes", lambda c, owner: 5)
 
     async def produce(snapshot, history, files, token, on_session):
         on_session("ses_storage")
         with pytest.raises(DomainError, match="个人空间"):
-            await sample_turn(app.state.chat, token, "run_python",
+            await sample_turn(app.state.chat, token, "python",
                 {"code": "open('a.txt','w').write('123'); open('b.txt','w').write('456')"},
             )
         return "请稍后重试。"
@@ -214,3 +216,92 @@ def test_real_sandbox_overflow_has_no_partial_artifacts(office, monkeypatch):
     assert result["files"] == [] and "清理" in result["storage_warning"]
     assert client.get(BASE).json()["used_bytes"] == 0
     assert not list(app.state.chat.files.root.glob("*/*.txt"))
+
+
+def test_conversation_folders_reuse_rename_delete_and_privacy(office):
+    app, client = office
+
+    async def answer(*args):
+        return "收到"
+
+    app.state.client.chat_turn = answer
+    first, second = conversation(client), conversation(client)
+    shared = upload(client, "共享.txt", b"abc")
+    other = upload(client, "本次.txt", b"abcd")
+    draft = upload(client, "草稿.txt", b"x")
+    turn(client, first, "同名会话", [shared])
+    turn(client, second, "同名会话", [shared, other])
+
+    def groups(**params):
+        result = client.get(BASE + "/groups", params=params)
+        assert result.status_code == 200, result.text
+        return result.json()
+
+    def file_ids(group, **filters):
+        page = client.get(BASE + "/files", params=dict(group_id=group, **filters)).json()
+        return [item["id"] for item in page["items"]]
+
+    page = groups(sort="size")
+    assert page["total"] == 3
+    assert [g["id"] for g in page["items"]] == [second, first, "unassigned"]
+    assert [g["size"] for g in page["items"]] == [4, 3, 1]
+    assert page["usage"]["used_bytes"] == 8
+    assert file_ids(first) == [shared["id"]]
+    assert file_ids(second) == [other["id"]]
+    assert file_ids("unassigned") == [draft["id"]]
+    assert groups(search="未关联会话")["items"] == page["items"][2:]
+    assert groups(search="同名")["total"] == 2
+    assert groups(search="共享")["items"][0]["id"] == first
+    assert groups(origin="generated")["total"] == 0
+    assert groups(sort="size", limit=1, offset=1)["items"] == page["items"][1:2]
+    assert groups(offset=100)["total"] == 3
+    assert client.patch(
+        f"/api/v1/conversations/{first}", json={"title": "项目_%A"}, headers=headers(client)
+    ).is_success
+    assert groups(search="_%a")["items"][0]["title"] == "项目_%A"
+    assert file_ids(first, search="项目_%") == [shared["id"]]
+    assert groups(search="同名")["total"] == 1
+    outsider = TestClient(app)
+    assert outsider.get(BASE + "/groups").status_code == 401
+    register(outsider, "folder-reader")
+    assert outsider.get(BASE + "/groups").json()["items"] == []
+    assert outsider.get(BASE + "/files", params={"group_id": first}).json()["total"] == 0
+    assert client.delete(f"/api/v1/conversations/{first}", headers=headers(client)).is_success
+    assert not file_ids(first)
+    assert set(file_ids(second)) == {shared["id"], other["id"]}
+    assert groups(search="项目")["total"] == 0
+    assert client.delete(f"/api/v1/conversations/{second}", headers=headers(client)).is_success
+    assert groups()["items"] == page["items"][2:]
+
+
+def test_conversation_folder_spans_file_pages_and_retains_outputs(office, tmp_path):
+    app, client = office
+    cid = conversation(client)
+    owner = client.get("/api/v1/auth/me").json()["user"]["id"]
+    path = tmp_path / "result.txt"
+    path.write_bytes(b"123")
+    app.state.chat.files.register_batch(
+        [(path, f"文档-{n}.txt") for n in range(73)], owner, "execution", cid
+    )
+    app.state.chat.files.register(path, "源文件.txt", owner, conversation_id=cid)
+    upload(client, "未发送.txt", b"xyz")
+
+    def folder(**params):
+        page = client.get(BASE + "/groups", params={"sort": "size", **params}).json()
+        return page["items"][0]
+
+    summary = folder()
+    assert summary["id"] == cid and summary["count"] == 74
+    assert summary["generated_count"] == 73 and summary["size"] == 222
+    assert folder(origin="generated")["count"] == 73
+    assert folder(search="文档-7")["count"] == 4
+    assert folder(search="源文件")["generated_count"] == 0
+    pages = [
+        client.get(BASE + "/files", params={"group_id": cid, "offset": n}).json()
+        for n in (0, 50)
+    ]
+    assert [len(page["items"]) for page in pages] == [50, 24]
+    assert len({f["id"] for page in pages for f in page["items"]}) == 74
+    assert client.delete(f"/api/v1/conversations/{cid}", headers=headers(client)).is_success
+    assert folder()["id"] == "unassigned" and folder()["title"] is None
+    assert folder()["count"] == 74 and folder()["generated_count"] == 73

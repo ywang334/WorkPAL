@@ -1,13 +1,14 @@
-"""Runs inside the private PID, mount and network namespaces of one chat turn."""
+"""Runs inside the private PID, mount and network namespaces of one conversation."""
 
 import asyncio
 import json
 import os
 import shutil
+import signal
 import socket
 import sqlite3
-import sys
-from contextlib import suppress
+import tempfile
+from contextlib import closing, suppress
 from pathlib import Path
 
 DATABASE = Path("/work/data/opencode/opencode.db")
@@ -19,17 +20,47 @@ async def pump(reader, writer):
         await writer.drain()
 
 
-async def bridge(reader, writer, finish=None):
+def suspend_tree(root, pause):
+    """Include tool shells that start their own process groups within the guest."""
+    pending = [root]
+    seen = set()
+    while pending:
+        pid = pending.pop()
+        if pid <= 1 or pid == os.getpid() or pid in seen:
+            continue
+        seen.add(pid)
+        with suppress(ProcessLookupError, FileNotFoundError):
+            if pause:
+                os.kill(pid, signal.SIGSTOP)
+            for children in Path(f"/proc/{pid}/task").glob("*/children"):
+                with suppress(FileNotFoundError, ProcessLookupError):
+                    pending.extend(map(int, children.read_text().split()))
+    if not pause:
+        for pid in seen:
+            with suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGCONT)
+
+
+async def bridge(reader, writer, incoming=False, process=None):
     """FD 0 is a pre-bound listener. The guest cannot replace its host path."""
     peers = [writer]
     tasks = []
     try:
-        if finish is None:
-            remote, target = await asyncio.open_unix_connection("/relay.sock")
+        if not incoming:
+            remote, target = await asyncio.open_unix_connection("/turn/relay.sock")
         else:
             first = await reader.read(1)
+            if first in (b"\x01", b"\x02"):
+                # The host cannot supply a PID. The guest owns this one OpenCode tree.
+                if process and process.returncode is None:
+                    suspend_tree(process.pid, first == b"\x01")
+                    writer.write(b"ok")
+                    await writer.drain()
+                return
             if first == b"\0":
-                finish.set()
+                # One private connection per checkpoint. EOF terminates only this export.
+                with writer.get_extra_info("socket").dup() as channel:
+                    await asyncio.to_thread(export, channel)
                 return
             if not first:
                 return
@@ -51,21 +82,27 @@ async def bridge(reader, writer, finish=None):
             w.close()
 
 
-def export():
-    # The parent stores an opaque database. It never opens guest SQLite data.
-    with sqlite3.connect(DATABASE) as db, sqlite3.connect("/work/snapshot.db") as dest:
-        db.backup(dest)
-    output = sys.stdout.buffer
-    snapshot = Path("/work/snapshot.db")
-    output.write(snapshot.stat().st_size.to_bytes(8, "big"))
-    with snapshot.open("rb") as src:
-        shutil.copyfileobj(src, output)
-    export_files(output)
+def export(channel):
+    channel.setblocking(True)
+    with tempfile.TemporaryDirectory(dir="/work") as folder, channel.makefile("wb") as output:
+        # SQLite's online backup includes committed WAL pages while OpenCode stays live.
+        snapshot = Path(folder) / "snapshot.db"
+        with closing(sqlite3.connect(DATABASE)) as db, closing(sqlite3.connect(snapshot)) as dest:
+            db.backup(dest)
+        directory = Path("/work/output")
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError("Invalid output directory")
+        batch = directory.rename(Path(folder) / "files")
+        directory.mkdir()
+        output.write(snapshot.stat().st_size.to_bytes(8, "big"))
+        with snapshot.open("rb") as src:
+            shutil.copyfileobj(src, output)
+        export_files(output, batch)
 
 
-def export_files(output):
+def export_files(output, directory=Path("/output")):
     files = []
-    for path in sorted(Path("/output").iterdir()):
+    for path in sorted(directory.iterdir()):
         if path.name.startswith("."):
             continue
         if path.is_symlink() or not path.is_file():
@@ -73,7 +110,7 @@ def export_files(output):
         files.append((path.name, path.stat().st_size))
     output.write(json.dumps({"files": files}, ensure_ascii=False).encode() + b"\n")
     for name, _ in files:
-        with (Path("/output") / name).open("rb") as src:
+        with (directory / name).open("rb") as src:
             shutil.copyfileobj(src, output)
     output.flush()
 
@@ -88,9 +125,9 @@ async def main():
     config.mkdir(parents=True, exist_ok=True)
     for name in ("node_modules", "package.json", "package-lock.json"):
         (config / name).symlink_to("/work/project/.opencode/" + name)
-    finish = asyncio.Event()
+    proc = None
     incoming = await asyncio.start_unix_server(
-        lambda r, w: bridge(r, w, finish), sock=socket.socket(fileno=0)
+        lambda r, w: bridge(r, w, incoming=True, process=proc), sock=socket.socket(fileno=0)
     )
     outgoing = await asyncio.start_server(bridge, "127.0.0.1", 4097)
     async with incoming, outgoing:
@@ -104,21 +141,9 @@ async def main():
             "--port",
             "4096",
             stdin=asyncio.subprocess.DEVNULL,
-            stdout=sys.stderr,
+            stdout=asyncio.subprocess.DEVNULL,
         )
-        done = asyncio.create_task(proc.wait())
-        await asyncio.wait(
-            [asyncio.create_task(finish.wait()), done], return_when=asyncio.FIRST_COMPLETED
-        )
-        if done.done():
-            raise RuntimeError("OpenCode exited before delivery")
-        proc.terminate()
-        with suppress(TimeoutError):
-            await asyncio.wait_for(asyncio.shield(done), 3)
-        if not done.done():
-            proc.kill()
-            await done
-    export()
+        await proc.wait()
 
 
 if __name__ == "__main__":

@@ -11,10 +11,16 @@ GENERATED = or_(
     files.c.execution_id.is_not(None), files.c.data["origin"].as_string() == "generated"
 )
 ORIGIN = case((GENERATED, "generated"), else_="uploaded")
+CREATED = files.c.data["created_at"].as_string()
+TITLE = conversations.c.data["title"].as_string()
+GROUP_ID = func.coalesce(conversations.c.id, "unassigned")
 
 
-def quota_bytes():
-    return configuration()["user_management"]["storage_quota_gb"] * 1024**3
+def quota_bytes(c, owner):
+    from packages.adapters.administration import effective, users
+    row = c.execute(effective().where(users.c.id == owner)).first()
+    gb = row.effective_storage_gb if row else configuration()["user_management"]["storage_quota_gb"]
+    return gb * 1024**3
 
 
 def usage(c, owner):
@@ -27,7 +33,7 @@ def usage(c, owner):
     ).one()
     return dict(
         used_bytes=total,
-        quota_bytes=quota_bytes(),
+        quota_bytes=quota_bytes(c, owner),
         generated_bytes=generated,
         uploaded_bytes=total - generated,
         count=count,
@@ -36,7 +42,7 @@ def usage(c, owner):
 
 def check_space(c, owner, incoming):
     used = c.scalar(select(func.coalesce(func.sum(SIZE), 0)).where(files.c.owner_id == owner))
-    limit = quota_bytes()
+    limit = quota_bytes(c, owner)
     if used + incoming > limit or used >= limit:
         missing = max(used + incoming - limit, 1)
         unit, divisor = next(
@@ -52,22 +58,63 @@ def check_space(c, owner, incoming):
         )
 
 
-def list_files(c, owner, info, origin, search, sort, offset, limit):
+def _stored(owner, origin, search):
+    source = files.outerjoin(
+        conversations,
+        (conversations.c.id == files.c.conversation_id) & (conversations.c.owner_id == owner),
+    )
     filters = [files.c.owner_id == owner]
     if origin != "all":
         filters.append(ORIGIN == origin)
-    if search.strip():
-        filters.append(files.c.data["name"].as_string().icontains(search.strip(), autoescape=True))
-    recent = files.c.data["created_at"].as_string().desc()
-    order = [SIZE.desc(), recent] if sort == "size" else [recent]
+    if term := search.strip():
+        filters.append(
+            or_(
+                files.c.data["name"].as_string().icontains(term, autoescape=True),
+                func.coalesce(TITLE, "未关联会话").icontains(term, autoescape=True),
+            )
+        )
+    return source, filters
+
+
+def list_groups(c, owner, origin, search, sort, offset, limit):
+    """Page conversations before opening any file lists, including unassigned files."""
+    source, filters = _stored(owner, origin, search)
+    size = func.sum(SIZE).label("size")
+    latest = func.max(CREATED).label("latest_at")
+    order = [size.desc(), latest.desc()] if sort == "size" else [latest.desc()]
     query = (
         select(
-            files, ORIGIN.label("origin"), conversations.c.data["title"].as_string().label("title")
+            GROUP_ID.label("id"),
+            TITLE.label("title"),
+            func.count().label("count"),
+            func.sum(case((GENERATED, 1), else_=0)).label("generated_count"),
+            size,
+            latest,
         )
-        .outerjoin(
-            conversations,
-            (conversations.c.id == files.c.conversation_id) & (conversations.c.owner_id == owner),
-        )
+        .select_from(source)
+        .where(*filters)
+        .group_by(conversations.c.id)
+        .order_by(*order, GROUP_ID)
+        .offset(offset)
+        .limit(limit)
+    )
+    count = select(func.count(GROUP_ID.distinct())).select_from(source).where(*filters)
+    return dict(
+        items=[dict(row) for row in c.execute(query).mappings()],
+        total=c.scalar(count),
+        usage=usage(c, owner),
+    )
+
+
+def list_files(c, owner, info, origin, search, sort, offset, limit, group_id=None):
+    source, filters = _stored(owner, origin, search)
+    if group_id is not None:
+        filters.append(GROUP_ID == group_id)
+    recent = CREATED.desc()
+    order = [SIZE.desc(), recent] if sort == "size" else [recent]
+    query = (
+        select(files, ORIGIN.label("origin"), TITLE.label("title"))
+        .select_from(source)
         .where(*filters)
         .order_by(*order, files.c.id)
         .offset(offset)
@@ -75,7 +122,7 @@ def list_files(c, owner, info, origin, search, sort, offset, limit):
     )
     return dict(
         usage=usage(c, owner),
-        total=c.scalar(select(func.count()).select_from(files).where(*filters)),
+        total=c.scalar(select(func.count()).select_from(source).where(*filters)),
         items=[
             dict(**info(row).model_dump(), origin=row["origin"], conversation_title=row["title"])
             for row in c.execute(query).mappings()

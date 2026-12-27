@@ -34,10 +34,19 @@ class ChatGateway:
             "GET", f"/session/{session}/message/{body.assistant_id}", timeout=10
         )
         info = response.get("info", {})
+        # A prompt appended while a tool is in flight keeps the original
+        # callback's identity and receipt. Never extend it across executions.
+        if info.get("parentID") in scope.get("parents", ()):
+            parent = info["parentID"]
+
+        def authorized():
+            current, token = self.sessions.get(session, (None, None))
+            return token == handle and (parent == current or parent in scope.get("parents", ()))
+
         if (
             info.get("id") != body.assistant_id
             or not await belongs_to_turn(client, session, parent, info)
-            or bound != self.sessions.get(session)
+            or not authorized()
         ):
             raise DomainError("TOOL_FORBIDDEN", "无法确认工具所属的消息。", 403)
         eid = scope["execution_id"]
@@ -75,7 +84,7 @@ class ChatGateway:
         async def perform():
             status = "interrupted"
             try:
-                if self.sessions.get(session) != bound:
+                if not authorized():
                     raise DomainError("TOOL_FORBIDDEN", status=403)
                 result = await self.chat.call(handle, name, body.arguments)
                 status = "succeeded"

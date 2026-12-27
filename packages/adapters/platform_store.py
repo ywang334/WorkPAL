@@ -131,7 +131,7 @@ class Platform:
         with self.engine.connect() as c:
             return c.execute(select(users.c.id).where(users.c.is_admin)).first() is not None
 
-    def create_user(self, username, display_name, password, admin=False):
+    def create_user(self, username, display_name, password, admin=False, *, registration_code=None):
         username = username.strip().lower()
         if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{2,39}", username) or not display_name.strip():
             raise DomainError(
@@ -150,6 +150,9 @@ class Platform:
         try:
             with self.engine.begin() as c:
                 c.execute(users.insert().values(**row))
+                if registration_code is not None:
+                    from packages.adapters.administration import redeem
+                    redeem(c, registration_code, row["id"])
         except IntegrityError as exc:
             raise DomainError("USERNAME_EXISTS", "该用户名已注册", 409) from exc
         return user_public(row)
@@ -175,6 +178,8 @@ class Platform:
         token, csrf = secrets.token_urlsafe(40), secrets.token_urlsafe(32)
         with self.engine.begin() as c:
             c.execute(sessions.delete().where(sessions.c.expires < int(time.time())))
+            if not c.scalar(select(users.c.id).where(users.c.id==row["id"], ~users.c.disabled, users.c.password_hash==encoded)):
+                raise DomainError("LOGIN_FAILED", "账号状态已变更，请重新登录", 401)
             c.execute(
                 sessions.insert().values(
                     hash=token_hash(token),

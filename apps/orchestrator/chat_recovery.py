@@ -97,20 +97,20 @@ class ChatRecovery:
                 .mappings()
                 .all()
             )
-            request = c.execute(
+            requests = c.execute(
                 select(messages.c.data).where(
                     messages.c.conversation_id == cid,
                     messages.c.data["execution_id"].as_string() == eid,
                     messages.c.data["role"].as_string() == "user",
                 )
-            ).scalar_one_or_none()
+            ).scalars().all()
             uncertain = c.execute(
                 select(receipts.c.id).where(
                     receipts.c.execution_id == eid, receipts.c.status != "succeeded"
                 )
             ).first()
         # Do not accept a fragment from a length continuation or another owner.
-        if len(records) != 1 or not request or uncertain:
+        if len(records) != 1 or len(requests) != 1 or uncertain:
             return False
         record = records[0]
         if record["signature"].startswith("private-"):

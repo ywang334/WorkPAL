@@ -126,6 +126,7 @@ def create_app(
     config.validate()
     modules = configuration()["modules"]
     module_routes = {
+        "lychee": ("lychee",),
         "monitor": ("scenarios", "scheduler", "runs", "triggers", "control-loops", "series", "telemetry"),
         "tuning": ("tuning-runs",),
         "st_code": ("st-runs", "st-project"),
@@ -959,7 +960,7 @@ def create_app(
         )
         return {"schema_version": "1.0", "data": result}
 
-    dist = Path(__file__).parents[1] / "dashboard/dist"
+    dist = app.state.dashboard_dist = Path(__file__).parents[1] / "dashboard/dist"
 
     @app.get("/")
     async def index():
@@ -970,6 +971,10 @@ def create_app(
     if (dist / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
     install_routes(app, identity, writer, write_idempotent, lan_peer_allowed)
+    if modules["lychee"]:
+        from apps.orchestrator.lychee import install_lychee
+
+        install_lychee(app, config, identity, writer)
     install_pipeline_routes(app, identity, writer, write_idempotent)
     install_st_routes(app, identity, writer, write_idempotent)
     for stage in STAGES:

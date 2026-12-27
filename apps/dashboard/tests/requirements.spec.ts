@@ -1,3 +1,4 @@
+import {newRegistrationCode} from './office-helpers';
 import {expect,test} from '@playwright/test';
 import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -19,7 +20,7 @@ test.beforeEach(async({page,request})=>{
   const auth=await (await request.get('/api/v1/auth/me')).json();
   const headers={Origin:'http://127.0.0.1:18001','X-CSRF-Token':auth.csrf_token};
   const credentials={username:'rq-'+Date.now()+'-'+Math.random().toString(16).slice(2,8),password:'requirements-member-password'};
-  const registered=await request.post('/api/v1/auth/register',{data:{...credentials,display_name:'测控需求验证成员'},headers});
+  const registered=await request.post('/api/v1/auth/register',{data:{...credentials,registration_code:await newRegistrationCode(),display_name:'测控需求验证成员'},headers});
   expect(registered.status()).toBe(201);expect((await registered.json()).is_admin).toBe(false);
   expect((await request.post('/api/v1/auth/login',{data:credentials,headers})).status()).toBe(200);
   await page.context().addCookies((await request.storageState()).cookies);

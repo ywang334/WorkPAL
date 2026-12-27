@@ -16,15 +16,29 @@ def test_concurrency_settings_are_visible_and_preserve_site_choices():
     assert template["scheduling"] == defaults["scheduling"] == {
         "model_jobs": 256, "per_model": 256, "per_user": 8, "tool_jobs": 256,
     }
-    assert template["sessions"] == {"startup_seconds": 300, "save_seconds": 300}
+    assert template["sessions"] == {
+        "history_retention_days": 30, "startup_seconds": 300, "save_seconds": 300, "idle_seconds": 900,
+    }
     generated = updater.site_config(template, {})
     for key in ("scheduling", "sessions"):
         assert generated[key] == template[key]
-    site = {"scheduling": {"per_user": 15}, "sessions": {"save_seconds": 420}}
+    site = {"scheduling": {"per_user": 15}, "sessions": {"save_seconds": 420, "idle_seconds": 120}}
     upgraded = updater.site_config(template, site)
     assert upgraded["scheduling"] == {**template["scheduling"], "per_user": 15}
-    assert upgraded["sessions"] == {**template["sessions"], "save_seconds": 420}
+    assert upgraded["sessions"] == {**template["sessions"], "save_seconds": 420, "idle_seconds": 120}
     assert resolve_settings(upgraded) == resolve_settings({**template, **site})
+
+
+def test_history_retention_settings():
+    from packages.site_settings import resolve_settings
+
+    template = json.loads(site_config())
+    for days in (0, 7, 30, 365):
+        site = {"sessions": {"history_retention_days": days}}
+        assert resolve_settings(updater.site_config(template, site))["sessions"]["history_retention_days"] == days
+    for days in (-1, 0.1, "30", True, None):
+        with pytest.raises(ValueError, match="history_retention_days"):
+            resolve_settings({"sessions": {"history_retention_days": days}})
 
 
 def config():

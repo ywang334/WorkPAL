@@ -1,0 +1,9 @@
+WorkPAL adaptation of Anthropic's skill-creator, under Apache License 2.0.
+https://github.com/anthropics/skills/tree/main/skills/skill-creator
+Upstream SKILL.md blob 65b3a402dbd09b8e83f9d637c6b553875189085c
+Upstream scripts/package_skill.py blob f48eac444656ddc41204aac1760a217951ce609e
+
+WorkPAL translates and adapts the intent capture, progressive disclosure,
+example evaluation, feedback and packaging workflow for native OpenCode.
+The packager uses the WorkPAL output directory and validates text resources.
+Claude-specific evaluation infrastructure and publishing are omitted.

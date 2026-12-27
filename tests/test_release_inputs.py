@@ -12,6 +12,8 @@ def test_installation_is_complete_and_uses_the_assistant_profile():
     assert all((ROOT / safe_item(ROOT, entry)).exists() for entry in PROGRAM)
     assert "catalog/.opencode/agents/assistant.md" in PROGRAM
     assert "catalog/document-skills" in PROGRAM
+    assert "catalog/workpal-skills" in PROGRAM
+    assert "lychee_rag" in PROGRAM
     assert not any((ROOT / entry).exists() for entry in RETIRED)
     config = json.loads(site_config())
     assert "models" not in config and "apiKey" not in str(config)
@@ -20,6 +22,8 @@ def test_installation_is_complete_and_uses_the_assistant_profile():
     assert native["provider"][provider]["options"]["apiKey"] == "configure-site-model-key"
     assert native["provider"][provider]["models"][model]["limit"]["output"] == 131072
     assert config["paths"]["catalog"] == "catalog"
+    assert config["modules"]["lychee"] is True
+    assert config["lychee"] == {"model_service": "", "embedding_url": "", "document_import_python": ""}
 
 
 def test_required_node_libraries_will_be_included_without_the_frontend_toolchain():

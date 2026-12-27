@@ -95,7 +95,7 @@ def test_native_callback_uses_transport_limit_and_still_requires_auth(tmp_path, 
     monkeypatch.setenv("WORKPAL_TOOL_SECRET", "test-internal")
     app = create_app(Settings(state_dir=tmp_path), client_factory=FakeClient)
     with TestClient(app) as c:
-        path = "/internal/v1/assistant/tools/run_python"
+        path = "/internal/v1/assistant/tools/bash"
         payload = dict(
             session_id="ses_example",
             assistant_id="msg_example",
@@ -297,7 +297,7 @@ async def test_partial_registry_does_not_override_other_permissions_or_disable_n
     client.ready = True
     client.isolated=True
     client.api = AsyncMock(
-        side_effect=[[{"name": "assistant", "permission": rules()}], ["workpal_run_python"]]
+        side_effect=[[{"name": "assistant", "permission": rules()}], ["bash"]]
     )
     client.create_session = AsyncMock(return_value="ses_test")
     client._chat_completion = AsyncMock(return_value="ok")

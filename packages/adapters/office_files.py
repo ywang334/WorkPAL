@@ -23,7 +23,7 @@ from packages.contracts.office import FileInfo
 from packages.domain.core import DomainError
 from packages.workpal import office_limit
 
-ALLOWED = {".docx", ".xlsx", ".csv", ".txt", ".md", ".pdf", ".zip", ".rar"} | IMAGE_TYPES
+ALLOWED = {".docx", ".xlsx", ".csv", ".txt", ".md", ".pdf", ".zip", ".rar", ".skill"} | IMAGE_TYPES
 DATA_FORMATS = {
     ".doc", ".ppt", ".potx", ".dotx", ".xltx",
     ".pptx", ".json", ".jsonl", ".tsv", ".xml", ".log", ".yaml", ".yml", ".sql",

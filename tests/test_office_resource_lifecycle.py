@@ -165,7 +165,7 @@ def test_archiving_or_revoking_sharing_blocks_other_users_and_inflight_calls(
         while not release.is_set():
             await asyncio.sleep(0.01)
         try:
-            await sample_turn(app.state.chat, token, "run_python", {"code":"open('不能生成.txt','w').write('不能导出')"}
+            await sample_turn(app.state.chat, token, "python", {"code":"open('不能生成.txt','w').write('不能导出')"}
             )
         except DomainError as exc:
             blocked.append(exc.code)
@@ -241,7 +241,7 @@ def test_delete_protects_dependencies_active_runs_and_history(office):
         started.set()
         while not release.is_set():
             await asyncio.sleep(0.01)
-        await sample_turn(app.state.chat, token, "run_python", {"code":"open('历史文件.txt','w').write('必须保留的旧文件')"}
+        await sample_turn(app.state.chat, token, "python", {"code":"open('历史文件.txt','w').write('必须保留的旧文件')"}
         )
         return "已生成文件。"
 

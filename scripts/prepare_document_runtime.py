@@ -23,7 +23,7 @@ awk bash mawk basename cat chmod cp cut dash date dirname echo env expr false fi
 grep head ln ls mkdir mktemp mv paste readlink realpath rm rmdir sed sh sleep sort tail test
 timeout touch tr true uname uniq wc which java soffice libreoffice pandoc pdftk pdftk.pdftk-java
 qpdf tesseract pdfattach pdfdetach pdffonts pdfimages pdfinfo pdfseparate pdfsig pdftocairo
-pdftohtml pdftoppm pdftops pdftotext pdfunite
+pdftohtml pdftoppm pdftops pdftotext pdfunite zip unzip
 """.split()
 )
 

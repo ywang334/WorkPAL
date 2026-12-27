@@ -1,4 +1,4 @@
-import {expect,type APIRequestContext,type Page} from '@playwright/test';
+import {request as playwrightRequest,expect,type APIRequestContext,type Page} from '@playwright/test';
 
 export async function loginForBrowser(request:APIRequestContext){
   const auth=await (await request.get('/api/v1/auth/me')).json();
@@ -41,4 +41,16 @@ export async function downloadArtifact(page:Page, selector:string){
     expect((await readFile(join(directory,files[0]))).length).toBeGreaterThan(0);
     return {suggestedFilename:()=>files[0],failure:async()=>null};
   }finally{await session.detach();await rm(directory,{recursive:true,force:true});}
+}
+
+export async function newRegistrationCode(){
+ const origin='http://127.0.0.1:18001';
+ const admin=await playwrightRequest.newContext({baseURL:origin});
+ try{
+  await loginForBrowser(admin);
+  const auth=await (await admin.get('/api/v1/auth/me')).json();
+  const result=await admin.post('/api/v1/admin/invitations',{headers:{Origin:origin,'X-CSRF-Token':auth.csrf_token,'Idempotency-Key':crypto.randomUUID()},data:{}});
+  expect(result.status()).toBe(200);
+  return (await result.json()).codes[0] as string;
+ } finally {await admin.dispose()}
 }

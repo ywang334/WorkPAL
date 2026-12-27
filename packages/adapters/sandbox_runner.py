@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from packages.adapters.assistant_profile import document_skills
+from packages.adapters.assistant_profile import native_skills
 from packages.workpal import ROOT, installation_path
 
 RUNTIME = ROOT / "runtime"
@@ -73,10 +73,10 @@ def sandbox_mounts(cfg, sources):
     mount(KIT / "python", "/extras")
     mount(RUNTIME / "fonts", "/fonts")
     mount(KIT / "mpl/matplotlibrc", "/work/mpl/matplotlibrc")
-    for source, dest in document_skills(installation_path("catalog")):
+    for source, dest in native_skills(installation_path("catalog")):
         mount(source, dest)
-    for name in ("python_guest.py", "javascript_guest.cjs", "document_guest.py"):
-        mount(Path(__file__).with_name(name), "/" + name)
+    for name in ("markitdown", "pytesseract"):
+        mount(Path(__file__).with_name("sandbox_bin") / name, "/bin/" + name)
     for source, dest in sources:
         mount(source, dest)
     for key, value in {

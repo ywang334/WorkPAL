@@ -13,6 +13,62 @@ from packages.workpal import configuration
 logger = logging.getLogger(__name__)
 
 
+class ChatInputs:
+    """Text added by the owner of one execution, in submission order."""
+
+    def __init__(self, bind_prompt):
+        self.bind_prompt = bind_prompt
+        self.changed = asyncio.Event()
+        self.dispatched = asyncio.Event()
+        self.last_prompt = None
+        self.parts = []
+
+    def add(self, text):
+        self.parts.append({"type": "text", "text": text})
+        self.dispatched.clear()
+        self.changed.set()
+
+    def take(self):
+        parts, self.parts = self.parts, []
+        self.changed.clear()
+        self.dispatched.set()
+        return parts
+
+    def advance(self, body, completed):
+        parent = message_id()
+        self.bind_prompt(parent)
+        completed.add(body["messageID"])
+        self.last_prompt = (parent, len(self.parts))
+        body.update(messageID=parent, parts=self.take())
+
+    async def before_reply(self, client, session):
+        # A question reply releases the native loop immediately. prompt_async
+        # returns before the user message is stored. Wait for earlier additions
+        # only when the user actually answers or dismisses a question.
+        try:
+            async with asyncio.timeout(10):
+                while self.parts or self.last_prompt:
+                    await self.dispatched.wait()
+                    if not self.last_prompt:
+                        continue
+                    parent, count = self.last_prompt
+                    try:
+                        row = await client.api("GET", f"/session/{session}/message/{parent}", timeout=5)
+                    except httpx.HTTPStatusError as exc:
+                        if exc.response.status_code != 404:
+                            raise
+                    else:
+                        if row.get("info", {}).get("id") == parent and len(row.get("parts", [])) >= count:
+                            if self.last_prompt == (parent, count):
+                                self.last_prompt = None
+                            continue
+                    await asyncio.sleep(0.05)
+        except (TimeoutError, httpx.HTTPError, ValueError):
+            raise DomainError(
+                "INSTRUCTION_PENDING", "补充要求尚未确认送达，请稍后再次提交回答。", 503
+            ) from None
+
+
 class ChatProtocol:
     tools_ready = None
 
@@ -93,11 +149,15 @@ class ChatProtocol:
                 "VISION_UNAVAILABLE", "当前模型配置仅支持文本，请选择支持图片的模型。", 422
             )
         body["parts"].extend(snapshot.get("_images", []))
+        inputs = snapshot.get("_inputs")
+        if inputs:
+            body["parts"].extend(inputs.take())
         return await self._chat_completion(
             session,
             body,
             on_continue=snapshot.get("_on_continue"),
             on_answer=snapshot.get("_on_answer"),
+            inputs=inputs,
         )
 
     @property
@@ -125,6 +185,7 @@ class ChatProtocol:
         *,
         on_continue=None,
         on_answer=None,
+        inputs=None,
     ):
         """Continue only a confirmed length stop. Never repeat an uncertain prompt."""
         answer = ""
@@ -132,8 +193,19 @@ class ChatProtocol:
         completed = set()
         limit = configuration()["transport"]["output_continuations"]
         for attempt in range(limit + 1):
-            result = await self._chat_response(session, body, completed)
+            original = body["messageID"]
+            result = await self._chat_response(session, body, completed, inputs)
+            # A user can submit at the boundary between the native response
+            # and WorkPAL receiving it. Send only the outstanding delta.
+            while inputs and inputs.parts:
+                inputs.advance(body, completed)
+                result = await self._chat_response(session, body, completed, inputs)
+            if body["messageID"] != original:
+                answer = ""
+                after_tool = False
             info = result["info"]
+            if observe := getattr(getattr(self, "pipeline_output", None), "on_usage", None):
+                observe(info)
             if on_answer:
                 on_answer(body["messageID"], info.get("id"))
             parts = result.get("parts", [])
@@ -202,11 +274,45 @@ class ChatProtocol:
                 prompt += "沿用已完成步骤和工具结果，已生成文件不得重复写入。"
             body = {**body, "messageID": parent, "parts": [{"type": "text", "text": prompt}]}
 
-    async def _chat_response(self, session, body, completed):
+    async def _prompt(self, session, body, completed, inputs):
+        path = f"/session/{session}/message"
+        if inputs is None:
+            return await self.api("POST", path, json=body)
+        # One native loop owns inference. Additional prompts join that loop
+        # without claiming a second model slot, including on single-slot sites.
+        request = asyncio.create_task(self.api("POST", path, json=body.copy()))
+        wake = None
+        try:
+            while not request.done():
+                wake = asyncio.create_task(inputs.changed.wait())
+                await asyncio.wait((request, wake), return_when=asyncio.FIRST_COMPLETED)
+                if request.done():
+                    break
+                # prompt_async acknowledges dispatch before storage. Confirm
+                # the preceding message exists so rapid submissions stay ordered.
+                try:
+                    await self.api("GET", path + "/" + body["messageID"], timeout=5)
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code != 404:
+                        raise
+                    await asyncio.sleep(0.05)
+                    continue
+                if request.done():
+                    break
+                inputs.advance(body, completed)
+                await self.api("POST", f"/session/{session}/prompt_async", json=body.copy())
+            return request.result()
+        finally:
+            tasks = [task for task in (request, wake) if task is not None]
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _chat_response(self, session, body, completed, inputs=None):
         """Poll after transport ambiguity. Only accept the current user message's result."""
         result = None
         try:
-            result = await self.api("POST", f"/session/{session}/message", json=body)
+            result = await self._prompt(session, body, completed, inputs)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code < 500 and exc.response.status_code not in (408, 429):
                 raise DomainError(
@@ -239,7 +345,7 @@ class ChatProtocol:
                             503,
                         )
                     return result
-                if not polled and info.get("agent") != "compaction":
+                if not polled and info.get("agent") != "compaction" and info.get("parentID") not in completed:
                     raise DomainError("RESULT_UNKNOWN", "未能确认本轮模型结果。", 503)
             try:
                 if polled:

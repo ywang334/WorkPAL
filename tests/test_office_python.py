@@ -107,7 +107,7 @@ def test_real_python_round_trip_scope_history_and_download(office):
 
         async def python(code, ids=()):
             return await sample_turn(
-                engine, token, "run_python", {"code": code, "file_ids": list(ids)}
+                engine, token, "python", {"code": code, "file_ids": list(ids)}
             )
 
         if len(tokens) > 1:
@@ -142,7 +142,7 @@ print(sum(values))
     assert not engine.scopes
     res = c.post(
         "/api/v1/tool-executions",
-        json={"tool": "run_python", "arguments": {"code": "print(1)"}},
+        json={"tool": "python", "arguments": {"code": "print(1)"}},
         headers=headers(c),
     )
     assert res.status_code >= 400
@@ -155,7 +155,7 @@ def test_disabled_and_invalid_token_are_rejected(office, monkeypatch):
     async def reply(snapshot, message, files, token, on_session):
         for key in [token, "unrelated"]:
             with pytest.raises(DomainError) as err:
-                await app.state.chat.call(key, "run_python", {"code": "print(1)"})
+                await app.state.chat.call(key, "python", {"code": "print(1)"})
             assert err.value.status == 403
         return "关闭"
 

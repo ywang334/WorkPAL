@@ -18,21 +18,26 @@ def test_document_catalog_is_read_only_for_owner_and_member(office):
     app, admin = office
     member = TestClient(app)
     register(member, "document-reader")
-    catalog = Path(__file__).resolve().parents[1] / "catalog/document-skills"
+    catalog = Path(__file__).resolve().parents[1] / "catalog"
     for client in (admin, member):
         items = client.get("/api/v1/skills").json()["items"]
         assert client.get("/api/v1/skills/" + GENERAL_AGENT).status_code == 404
-        assert len(items) == 4
-        assert {r["document_skill"]["name"] for r in items} == {"docx", "xlsx", "pptx", "pdf"}
+        assert len(items) == 6
+        assert {r["document_skill"]["name"] for r in items} == {"docx", "xlsx", "pptx", "pdf", "batch-files", "skill-creator"}
         for item in items:
             native = item["document_skill"]
             assert not native.get("source")
             assert item["builtin"] and not item["editable"] and not item["archived"]
             path = "/api/v1/skills/" + item["id"]
             assert client.get("/api/v1/agents/" + item["id"]).status_code == 404
-            source = (catalog / native["name"] / "SKILL.md").read_text(encoding="utf-8")
+            upstream = {"batch-files": "Qwen Code", "skill-creator": "Anthropic"}.get(native["name"])
+            assert native["publisher"] == ("WorkPAL" if upstream else "Anthropic")
+            assert native["category"] == ("general" if upstream else "document")
+            assert native.get("upstream") == upstream
+            folder = "workpal-skills" if upstream else "document-skills"
+            source = (catalog / folder / native["name"] / "SKILL.md").read_text(encoding="utf-8")
             detail = client.get(path).json()
-            assert detail["document_skill"]["source"] == source
+            assert detail["document_skill"] == {**native, "source": source}
             for method, suffix, body in [
                 ("PUT", "", {**item["content"], "instructions": "替换内容", "publish": True}),
                 ("PATCH", "", {"visibility": "private", "archived": True}),
@@ -115,7 +120,7 @@ def test_previous_agent_dependency_cannot_be_selected_or_rebound(office):
             versions.update().where(versions.c.resource_id == agent_id).values(content=draft)
         )
     library.seed(user)
-    assert len(library.list("skill", user)) == 4
+    assert len(library.list("skill", user)) == 6
     assert admin.get("/api/v1/skills/" + skill_id).status_code == 404
     with pytest.raises(DomainError):
         library.snapshot(GENERAL_AGENT, None, user, ref)

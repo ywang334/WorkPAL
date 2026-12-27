@@ -1,8 +1,7 @@
-"""Offline tests against the same disposable guests used by the assistant."""
+"""Run document programs and official Skill scripts in the offline shell."""
 
 import asyncio
 import io
-import json
 from zipfile import ZipFile
 
 import docx
@@ -20,18 +19,12 @@ from tests.workspace import execute_sample, sample_turn
 office = office_fixture
 
 
-async def execute(directory, code, *files, language="document", **changes):
+async def execute(directory, code, *files, language="bash", **changes):
     directory.mkdir(exist_ok=True)
     cfg = configuration()
     limits = {**cfg["code_execution"], "file_bytes": cfg["uploads"]["file_bytes"], **changes}
     sources = [(src, f"/inputs/{idx}/{src.name}") for idx, src in enumerate(files)]
-    return await execute_sample(
-        json.dumps(code) if language == "document" else code,
-        sources,
-        directory,
-        limits,
-        language=language,
-    )
+    return await execute_sample(code, sources, directory, limits, language=language)
 
 
 def products(result):
@@ -54,12 +47,21 @@ async def test_official_recalc_preserves_original_and_formula(tmp_path):
     book.active.append([2, 3, "=A1+B1"])
     book.save(source)
     original = source.read_bytes()
-    response = await execute(tmp_path / "calc", [["xlsx/recalc.py", "@0", "45"]], source)
+    response = await execute(
+        tmp_path / "calc",
+        """
+        cp "$1" .
+        python3 /skills/xlsx/scripts/recalc.py "工作 表.xlsx" 45
+        markitdown "工作 表.xlsx"
+        """,
+        source,
+    )
     result = products(response)[source.name].read_bytes()
     assert source.read_bytes() == original
     assert openpyxl.load_workbook(io.BytesIO(result)).active["C1"].value == "=A1+B1"
     assert openpyxl.load_workbook(io.BytesIO(result), data_only=True).active["C1"].value == 5
     assert '"total_errors": 0' in response["stdout"]
+    assert "## Sheet" in response["stdout"]
 
 
 async def test_word_poppler_ocr_and_pdf_javascript(tmp_path):
@@ -67,25 +69,18 @@ async def test_word_poppler_ocr_and_pdf_javascript(tmp_path):
     src.write_bytes(word())
     results = await execute(
         tmp_path / "render",
-        [
-            ["pandoc", "-t", "markdown", "@0"],
-            ["markitdown", "@0", "-o", "内容.md"],
-            [
-                "python",
-                "/skills/docx/scripts/office/soffice.py",
-                "--headless",
-                "--convert-to",
-                "pdf",
-                "@0",
-            ],
-            ["pdftotext", "校对 稿.pdf", "-"],
-            ["qpdf", "--check", "校对 稿.pdf"],
-            ["pdftk", "校对 稿.pdf", "dump_data_utf8"],
-            ["pdf/check_fillable_fields.py", "校对 稿.pdf"],
-            ["pdf/convert_pdf_to_images.py", "校对 稿.pdf", "/output"],
-            ["pdftoppm", "-scale-to", "1450", "-singlefile", "-png", "校对 稿.pdf", "/tmp/p"],
-            ["pytesseract", "-l", "chi_sim+eng", "/tmp/p.png"],
-        ],
+        """
+        pandoc -t markdown "$1"
+        markitdown "$1" -o 内容.md
+        python /skills/docx/scripts/office/soffice.py --headless --convert-to pdf "$1"
+        pdftotext "校对 稿.pdf" -
+        qpdf --check "校对 稿.pdf"
+        pdftk "校对 稿.pdf" dump_data_utf8
+        python3 /skills/pdf/scripts/check_fillable_fields.py "校对 稿.pdf"
+        python3 /skills/pdf/scripts/convert_pdf_to_images.py "校对 稿.pdf" /output
+        pdftoppm -scale-to 1450 -singlefile -png "校对 稿.pdf" /tmp/p
+        pytesseract -l chi_sim+eng /tmp/p.png
+        """,
         src,
     )
     outputs = products(results)
@@ -101,11 +96,13 @@ async def test_word_poppler_ocr_and_pdf_javascript(tmp_path):
     js = await execute(
         tmp_path / "pdfjs",
         """
-const data=fs.readFileSync(inputs[0])
+(async () => {
+const data=require('node:fs').readFileSync(process.argv[2])
 const {PDFDocument}=require('pdf-lib')
 const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs')
 const document=await pdfjs.getDocument({data:new Uint8Array(data),useWasm:false,isEvalSupported:false}).promise
 console.log(document.numPages,(await PDFDocument.load(data)).getPageCount())
+})()
 """,
         pdf,
         language="javascript",
@@ -117,6 +114,9 @@ async def test_official_theme_word_validation_and_slides(tmp_path):
     response = await execute(
         tmp_path / "js",
         """
+(async () => {
+const fs=require('node:fs')
+const PptxGenJS=require('pptxgenjs')
 const {Document,Packer,Paragraph}=require("docx")
 const {applyTheme}=require("/skills/pptx/scripts/apply_theme.js")
 const React = require("react")
@@ -135,6 +135,7 @@ const keys="dk1 lt1 dk2 lt2 accent1 accent2 accent3 accent4 accent5 accent6 hlin
 await applyTheme("结果.pptx",{name:"WorkPAL",colors:Object.fromEntries(keys.map(k=>[k,"224477"]))})
 const res=require("node:child_process").spawnSync("node",["--version"])
 if (res.status !== 0) throw Error("subprocess failed")
+})()
 """,
         language="javascript",
     )
@@ -146,14 +147,15 @@ if (res.status !== 0) throw Error("subprocess failed")
         (tmp_path / name).write_bytes(files[name].read_bytes())
     response = await execute(
         tmp_path / "validate",
-        [
-            ["unpack", "@0", "/tmp/word"],
-            ["docx/merge_runs.py", "/tmp/word"],
-            ["pack", "/tmp/word", "整理.docx"],
-            ["docx/office/validate.py", "整理.docx"],
-            ["pptx/slide_text.py", "@1"],
-            ["pptx/thumbnail.py", "@1", "预览"],
-        ],
+        """
+        python3 -m zipfile -e "$1" /tmp/word
+        python3 /skills/docx/scripts/merge_runs.py /tmp/word
+        (cd /tmp/word && zip -XrDy /output/整理.docx .)
+        unzip -t 整理.docx
+        python3 /skills/docx/scripts/office/validate.py 整理.docx
+        python3 /skills/pptx/scripts/slide_text.py "$2"
+        python3 /skills/pptx/scripts/thumbnail.py "$2" 预览
+        """,
         tmp_path / "输出.docx",
         tmp_path / "结果.pptx",
     )
@@ -165,17 +167,13 @@ if (res.status !== 0) throw Error("subprocess failed")
 
 
 @pytest.mark.parametrize(
-    "row",
-    [
-        ["pdfinfo", "@2"],
-        ["copy", "@0", "@0"],
-        ["/skills/pdf/scripts/../../../tmp/check.py"],
-    ],
+    "command",
+    ["pdfinfo /inputs/missing", 'echo changed > "$1"', "python3 /tmp/check.py"],
 )
-async def test_missing_commands_and_readonly_inputs(tmp_path, row):
+async def test_missing_commands_and_readonly_inputs(tmp_path, command):
     src = tmp_path / "input.txt"
     src.write_text("intact")
-    result = await execute(tmp_path / "out", [row], src)
+    result = await execute(tmp_path / "out", command, src)
     assert result.get("error") and not result.get("products")
     assert src.read_text() == "intact"
 
@@ -183,12 +181,10 @@ async def test_missing_commands_and_readonly_inputs(tmp_path, row):
 async def test_cancel_and_failure_do_not_publish_partial_files(tmp_path):
     src = tmp_path / "源.docx"
     src.write_bytes(word())
-    failed = await execute(tmp_path / "fail", [["copy", "@0", "copy.docx"], ["not-a-command"]], src)
+    failed = await execute(tmp_path / "fail", 'cp "$1" copy.docx; not-a-command', src)
     assert "error" in failed and not failed.get("products")
     running = asyncio.create_task(
-        execute(
-            tmp_path / "cancel", [["soffice", "--convert-to", "pdf", "@0"] for _ in range(9)], src
-        )
+        execute(tmp_path / "cancel", 'for i in {1..9}; do soffice --convert-to pdf "$1"; done', src)
     )
     await asyncio.sleep(0.075)
     running.cancel()
@@ -206,13 +202,13 @@ def test_document_authorization_and_delivery(office):
         on_session("ses_document_test")
         request = {
             "file_ids": [source["id"]],
-            "commands": [["soffice", "--convert-to", "pdf", "@0"]],
+            "code": 'soffice --convert-to pdf "$1"',
         }
         with pytest.raises(DomainError):
             await sample_turn(
-                app.state.chat, token, "run_document", dict(request, file_ids=[unrelated["id"]])
+                app.state.chat, token, "bash", dict(request, file_ids=[unrelated["id"]])
             )
-        result = await sample_turn(app.state.chat, token, "run_document", request)
+        result = await sample_turn(app.state.chat, token, "bash", request)
         assert result["files"][0]["name"] == "报告.pdf"
         return "已生成报告。"
 

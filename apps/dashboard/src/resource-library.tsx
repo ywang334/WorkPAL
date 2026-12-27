@@ -4,6 +4,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {Agent, Resource, Skill} from "./workpal-api";
 import {Icon} from "./workpal-chat";
+import {SkillPreview} from "./skill-author";
 
 export function Mark({icon,large=false}:{icon:string;large?:boolean}) {
   return <span aria-hidden="true" className={"lib-mark mark-"+icon+(large?" large":"")}><Icon name={icon}/></span>;
@@ -20,11 +21,16 @@ export function resourceIcon(r:Resource) {
   return r.kind==="agent"?"agents":"skills";
 }
 function metadata(r:Resource){
-  if(r.document_skill) return "Anthropic · "+r.document_skill.name.toUpperCase()+" · 只读";
+  if(r.document_skill) {
+    const {publisher,name,category,upstream}=r.document_skill;
+    const origin=upstream ? upstream+" · "+publisher+" 适配" : publisher;
+    return origin+(category==="document"?" · "+name.toUpperCase():"")+" · 只读";
+  }
   return [r.archived?"已归档":r.published_version?"":"草稿",r.builtin?"平台内置":r.visibility==="public"?"公共":"仅自己可见"].filter(Boolean).join(" · ");
 }
 function ResourceMark({r,large=false}:{r:Resource;large?:boolean}) {
   if(!r.document_skill) return <Mark icon={resourceIcon(r)} large={large}/>;
+  if(r.document_skill.category==="general") return <Mark icon="stack" large={large}/>;
   const format=r.document_skill.name;
   const icons:Record<string,string>={docx:"document",xlsx:"table",pdf:"file",pptx:"slides"};
   return <span aria-hidden="true" className={"lib-mark mark-"+format+(large?" large":"")}>
@@ -38,7 +44,8 @@ type LibraryProps={
 };
 function SkillCards({items,open}:Pick<LibraryProps,"items"|"open">){
   const groups=[
-    {title:"文档处理",items:items.filter(r=>r.document_skill)},
+    {title:"通用处理",items:items.filter(r=>r.document_skill?.category==="general")},
+    {title:"文档处理",items:items.filter(r=>r.document_skill?.category==="document")},
     {title:"自定义 Skill",items:items.filter(r=>!r.document_skill)},
   ];
   return <>{groups.filter(group=>group.items.length).map(group=><section key={group.title}>
@@ -93,6 +100,10 @@ export function ResourceProfile({r,skills,busy,back,start,edit,change,remove}:{r
       </div>}
     </header>
     {r.archived&&<p role="status" className="lib-notice">此资源已归档，可在资源管理中恢复。</p>}
+    {skill?.name&&<Section title="Skill 文件">
+      <SkillPreview skill={skill}/>
+      <a className="sk-download" href={"/api/v1/skills/"+r.id+"/download"} download><Icon name="download"/>下载 .skill 文件</a>
+    </Section>}
     {skill?.applicability&&<Section title="适用条件"><p>{skill.applicability}</p></Section>}
     {skill?.inputs&&<Section title="输入要求"><p>{skill.inputs}</p></Section>}
     {r.document_skill?<><Section title="使用示例">
@@ -101,7 +112,7 @@ export function ResourceProfile({r,skills,busy,back,start,edit,change,remove}:{r
     <details className="lib-skill-source" key={r.id}>
       <summary><Icon name="document"/>查看 SKILL.md 原文<Icon name="down"/></summary>
       <pre tabIndex={0}>{r.document_skill.source}</pre>
-    </details></>:r.content.instructions&&<Section title={agent?"工作要求":"执行步骤"}><div className="lib-prose"><Markdown remarkPlugins={[remarkGfm]} components={{img:()=>null}}>{r.content.instructions}</Markdown></div></Section>}
+    </details></>:!skill?.name&&r.content.instructions&&<Section title={agent?"工作要求":"执行步骤"}><div className="lib-prose"><Markdown remarkPlugins={[remarkGfm]} components={{img:()=>null}}>{r.content.instructions}</Markdown></div></Section>}
     {skill?.output_format&&<Section title="输出要求"><p>{skill.output_format}</p></Section>}
     {skill?.exceptions&&<Section title="异常处理"><p>{skill.exceptions}</p></Section>}
     {!!agent?.examples.length&&<Section title="示例问题"><ul className="lib-examples">{agent.examples.map((x,i)=><li key={i}>{x}</li>)}</ul></Section>}

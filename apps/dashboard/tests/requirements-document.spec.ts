@@ -1,3 +1,4 @@
+import {newRegistrationCode} from './office-helpers';
 import {expect,test} from '@playwright/test';
 import {spawnSync} from 'node:child_process';
 
@@ -6,7 +7,7 @@ test.beforeEach(async({page,request})=>{
   const auth=await (await request.get('/api/v1/auth/me')).json();
   const headers={Origin:'http://127.0.0.1:18001','X-CSRF-Token':auth.csrf_token};
   const credentials={username:'doc-'+Date.now()+'-'+Math.random().toString(16).slice(2,7),password:'document-browser-password'};
-  expect((await request.post('/api/v1/auth/register',{data:{...credentials,display_name:'文档验收成员'},headers})).status()).toBe(201);
+  expect((await request.post('/api/v1/auth/register',{data:{...credentials,registration_code:await newRegistrationCode(),display_name:'文档验收成员'},headers})).status()).toBe(201);
   expect((await request.post('/api/v1/auth/login',{data:credentials,headers})).status()).toBe(200);
   await page.context().addCookies((await request.storageState()).cookies);
 });

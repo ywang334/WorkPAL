@@ -38,10 +38,45 @@ def pending(req):
     return req["tools"][0]["function"]["parameters"]["properties"]["names"]["items"]["enum"]
 
 
+def catalog(req):
+    return req["tools"][0]["function"]["description"]
+
+
 def test_empty_discovery_has_no_tool_array_or_enum():
     payload = request()
     assert TurnTools().filter_request(payload)
     assert "tools" not in payload and "tool_choice" not in payload
+
+
+def test_catalog_uses_live_descriptions_and_keeps_schema_private_until_selected():
+    tools = TurnTools()
+    raw = request("lookup", "scan", "summarize", "unknown")
+    lookup, scan, summarize, unknown = (item["function"] for item in raw["tools"][1:])
+    lookup["description"] = "查找编号。详细使用说明"
+    lookup["parameters"]["properties"]["hidden_field"] = {"type": "string"}
+    scan["description"] = "- Scan matching files. Use a regex.\nExamples: ..."
+    summarize["description"] = "长" * 200
+    unknown.pop("description")
+    original = deepcopy(raw)
+    for _ in range(2):
+        current = dict(raw)
+        tools.filter_request(current)
+        assert names(current) == [LOADER]
+        assert pending(current) == ["lookup", "scan", "summarize", "unknown"]
+        assert catalog(current).splitlines()[1:] == [
+            "- lookup — 查找编号。",
+            "- scan — Scan matching files.",
+            "- summarize — " + "长" * 119 + "…",
+            "- unknown — 加载后查看参数和用法。",
+        ]
+        assert "hidden_field" not in json.dumps(current)
+        assert raw == original
+    tools.load(["lookup", "scan"])
+    current = dict(raw)
+    tools.filter_request(current)
+    assert current["tools"][1:] == original["tools"][1:3]
+    assert pending(current) == ["summarize", "unknown"]
+    assert "lookup" not in catalog(current) and "scan" not in catalog(current)
 
 
 def test_progressive_loading_is_per_turn_and_can_never_restore_removed_permissions():
@@ -51,7 +86,8 @@ def test_progressive_loading_is_per_turn_and_can_never_restore_removed_permissio
     current = deepcopy(raw)
     first.filter_request(current)
     assert names(current) == [LOADER]
-    assert "description-bash" not in json.dumps(current)
+    assert "Python 3" in catalog(current) and "Node.js" in catalog(current)
+    assert "- skill — description-skill" in catalog(current)
     assert pending(current) == sorted(names(raw)[1:])
     with pytest.raises(DomainError):
         first.load(["bash", "admin"])
@@ -73,6 +109,7 @@ def test_progressive_loading_is_per_turn_and_can_never_restore_removed_permissio
     first.filter_request(current)
     assert names(current) == [LOADER, "skill"]
     assert pending(current) == ["workpal_read_resource"]
+    assert "bash" not in catalog(current) and "inspect_visual" not in catalog(current)
     with pytest.raises(DomainError):
         first.load(["workpal_inspect_visual"])
     first.load(["workpal_read_resource"])
@@ -98,9 +135,12 @@ def test_explicit_attachment_never_eagerly_adds_execution(filename, expected):
     snapshot = {"content": {}, "skills": []}
     context = TurnResources(snapshot, [])
     context.parts(snapshot, {"content": "解释附件", "files": [{"name": filename}]})
-    current = request("bash", "read", "skill", "workpal_inspect_visual", "workpal_run_document")
+    current = request("bash", "read", "skill", "workpal_inspect_visual", "task")
     context.tools.filter_request(current)
     assert names(current) == ([LOADER, expected] if expected else [LOADER])
+    assert "- bash — " in catalog(current)
+    if expected:
+        assert f"- {expected} — " not in catalog(current)
 
 
 def test_explicit_private_skill_and_large_attachments_make_reader_immediately_available():
@@ -153,6 +193,7 @@ async def test_relay_preserves_context_forced_tools_and_unrelated_requests():
             response = await client.post(path, json=original)
             assert response.content == b"data: [DONE]\n\n"
             assert names(seen[-1]) == [LOADER]
+            assert "- skill — description-skill" in catalog(seen[-1])
             assert {k: v for k, v in seen[-1].items() if k != "tools"} == {
                 k: v for k, v in original.items() if k != "tools"
             }

@@ -1,3 +1,4 @@
+import { AdminPanel } from "./admin-panel";
 import {useExecutionFeed} from "./execution-feed";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {ResourceLibrary, ResourceProfile} from "./resource-library";
@@ -12,6 +13,7 @@ import {
   type WorkspaceFile,
   type ConversationMessage,
   type Resource,
+  type Skill,
   type Schema,
   type User,
 } from "./workpal-api";
@@ -19,6 +21,7 @@ import { PersonalSpace } from "./personal-space";
 import { ResourceEditor } from "./resource-editor";
 import "./app-shell.css";
 import { useChatScroll } from "./chat-scroll";
+import {clearStoredDrafts, useChatDrafts} from "./chat-drafts";
 import {Composer, Icon, useDismiss, type Effort} from "./workpal-chat";
 import {Transcript} from "./chat-transcript";
 import {RecentChats, conversationLabel} from "./recent-chats";
@@ -37,6 +40,7 @@ type View =
   | "account"
   | "admin"
   | "console"
+  | "lychee"
   | "tuning"
   | "st-code"
   | "pipeline";
@@ -46,24 +50,26 @@ function routeView():View {
   const [name,id]=route.split("/");
   if(name==="work")return id?"work":"home";
   if((PIPELINE_STAGES as string[]).includes(name))return "pipeline";
-  return ["storage","agents","skills","account","admin","console","tuning","st-code","pipeline"].includes(name)?name as View:"home";
+  return ["storage","agents","skills","account","admin","console","tuning","lychee","st-code","pipeline"].includes(name)?name as View:"home";
 }
 const primaryPages: { id: View; label: string }[] = [
   { id: "storage", label: "个人空间" },
-  { id: "agents", label: "智能体中心" },
   { id: "skills", label: "Skill 中心" },
+  { id: "lychee", label: "LycheeRAG" },
 ];
 const morePages: { id: View; label: string }[] = [
+  { id: "agents", label: "智能体中心" },
   { id: "console", label: "Monitor 诊断" },
   { id: "tuning", label: "B 回路仿真调优" },
   { id: "st-code", label: "ST 代码优化" },
   { id: "pipeline", label: "自动控制系统开发" },
 ];
 const modulesForView:Partial<Record<View,string>> = {
-  console:"monitor", tuning:"tuning", "st-code":"st_code", pipeline:"engineering",
+  console:"monitor", tuning:"tuning", lychee:"lychee", "st-code":"st_code", pipeline:"engineering",
 };
 function enabled(view:View, modules?:Record<string,boolean>) {
   const key=modulesForView[view];
+  if (view === "lychee") return modules?.lychee === true;
   return !key || modules?.[key] !== false;
 }
 const generalAssistantId = "builtin-agent-general-assistant";
@@ -83,6 +89,7 @@ function Brand() {
 }
 
 function returnToLogin() {
+  clearStoredDrafts();
   history.replaceState(null,"",location.pathname);
   location.reload();
 }
@@ -96,6 +103,7 @@ function AuthForm({
 }) {
   const [register, setRegister] = useState(false),
     [showPassword, setShowPassword] = useState(false),
+    [code, setCode] = useState(""),
     [username, setUsername] = useState(""),
     [name, setName] = useState(""),
     [password, setPassword] = useState(""),
@@ -111,6 +119,7 @@ function AuthForm({
           username,
           password,
           display_name: name,
+          registration_code: code.trim(),
         });
       await workpalApi("/auth/login", { username, password });
       onAuthenticated();
@@ -168,6 +177,10 @@ function AuthForm({
               />
             </label>
           )}
+          {register && <label>注册码
+            <input required maxLength={80} value={code} autoComplete="off"
+              onChange={e => setCode(e.target.value)} placeholder="输入管理员提供的注册码" />
+          </label>}
           <div className="wp-password">
             <label htmlFor="login-password">密码</label>
             <input
@@ -195,6 +208,7 @@ function AuthForm({
               disabled={!initialized||busy}
               onClick={() => {
                 setRegister((v) => !v);
+                setCode("");
                 setShowPassword(false);
                 setPassword("");
                 setError("");
@@ -303,119 +317,6 @@ function AccountPanel({
   );
 }
 
-function AdminPanel({currentUser,openAccount}:{currentUser:string;openAccount:()=>void}) {
-  const [query,setQuery]=useState("");
-  const [saving,setSaving]=useState(false);
-  const resetModal=useRef<HTMLDialogElement>(null);
-  const [users, setUsers] = useState<User[]>([]),
-    [error, setError] = useState(""),
-    [target, setTarget] = useState<User | null>(null),
-    [password, setPassword] = useState("");
-  const refresh = () =>
-    workpalApi<User[]>("/admin/users")
-      .then(setUsers)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    void refresh();
-  }, []);
-  useEffect(()=>{
-    if (target) resetModal.current?.showModal();
-  },[target]);
-  const visible=users.filter(u=>(u.display_name+" "+u.username).toLowerCase().includes(query.trim().toLowerCase()));
-  async function change(user: User, body: unknown) {
-    if(saving)return;
-    setSaving(true);
-    setError("");
-    try {
-      await workpalApi("/admin/users/" + user.id, body, "PATCH");
-      setTarget(null);
-      setPassword("");
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
-  return (
-    <section className="wp-admin lib-page">
-      <header className="lib-title"><h2>账号管理</h2></header>
-      <label className="lib-search"><Icon name="search"/><input type="search" aria-label="搜索成员"
-        placeholder="搜索成员名称或用户名" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      {error && !target && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <ul className="wp-members">
-            {visible.map((user) => (
-              <li key={user.id}>
-                <div className="wp-identity">
-                  <span className="of-avatar">{Array.from(user.display_name)[0]}</span>
-                  <div><strong>{user.display_name}</strong><small>{user.username}{user.is_admin && " · 管理员"}</small></div>
-                </div>
-                <span className="wp-member-status">
-                  {user.disabled
-                    ? "已停用"
-                    : user.must_change_password
-                      ? "待修改密码"
-                      : "正常"}
-                </span>
-                <div className="lib-actions">
-                  {!user.is_admin && (
-                    <button disabled={saving}
-                      onClick={() =>
-                        void change(user, { disabled: !user.disabled })
-                      }
-                    >
-                      {user.disabled ? "启用" : "停用"}
-                    </button>
-                  )}
-                  {user.id===currentUser
-                    ? <button onClick={openAccount}>修改密码</button>
-                    : <button disabled={saving} onClick={() => {setError("");setPassword("");setTarget(user);}}>重置密码</button>}
-                </div>
-              </li>
-            ))}
-      </ul>
-      {!visible.length&&query&&<p className="lib-empty" role="status">没有找到匹配的成员</p>}
-      {target && (
-        <dialog className="of-modal" ref={resetModal} aria-label="重置密码" onCancel={e=>{
-          if(saving)e.preventDefault();else {setTarget(null);setPassword("");setError("");}
-        }}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void change(target, { password });
-          }}
-        >
-          <h3>重置 {target.display_name} 的密码</h3>
-          <p>重置后会退出当前登录，成员下次登录时需修改密码。</p>
-          {error&&<p className="error" role="alert">{error}</p>}
-          <label>
-            临时密码
-            <input
-              type="password"
-              required
-              minLength={10}
-              maxLength={128}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <div className="of-actions">
-            <button type="button" disabled={saving} onClick={() => {setTarget(null);setPassword("");setError("");}}>
-              取消
-            </button>
-            <button className="of-primary" disabled={saving}>确认重置</button>
-          </div>
-        </form>
-        </dialog>
-      )}
-    </section>
-  );
-}
-
 export function WorkPalApp({
   renderControl,
 }: {
@@ -455,6 +356,10 @@ export function WorkPalApp({
   const [catalogReady,setCatalogReady]=useState(false);
   const routeRevision = useRef(0);
   const [more, setMore] = useState(false), [profileOpen, setProfileOpen] = useState(false);
+  const navView = view === controlAgentsView ? "agents" : view;
+  useEffect(() => {
+    if (morePages.some(item => item.id === navView)) setMore(true);
+  }, [navView]);
   const profileMenu = useRef<HTMLDivElement>(null);
   useDismiss(profileMenu,profileOpen,()=>setProfileOpen(false));
   useEffect(()=>{
@@ -468,7 +373,6 @@ export function WorkPalApp({
     window.addEventListener("keydown",close);
     return ()=>window.removeEventListener("keydown",close);
   },[sidebarCollapsed,profileOpen]);
-  const [selectedSkill, setSelectedSkill] = useState<Resource|null>(null);
   const [previousRuns, setPreviousRuns] = useState<Execution[]>([]);
   const [effort, setEffort] = useState<Effort>("medium");
   const [error, setError] = useState(""),
@@ -477,13 +381,14 @@ export function WorkPalApp({
   const [editing, setEditing] = useState<{
       kind: "skill" | "agent";
       resource?: Resource;
+      proposal?: Skill;
     } | null>(null),
     [detail, setDetail] = useState<Resource | null>(null);
   const listScroll = useRef({top:0,id:""});
   function openProfile(r:Resource, replace=false) {
     const base = r.kind==="skill"?"skills":r.category==="automatic-control"?controlAgentsView:"agents";
     if(!replace) listScroll.current={top:document.querySelector(".of-content")?.scrollTop??0,id:r.id};
-    if(r.document_skill){
+    if(r.document_skill||(!replace&&r.kind==="skill"&&(r.content as Skill).name)){
       location.hash=base+"/"+encodeURIComponent(r.id);
       return;
     }
@@ -512,7 +417,6 @@ export function WorkPalApp({
         if(next==="home"){
           if(location.hash && location.hash!=="#home")history.replaceState(null,"","#home");
           setConversation(null);setMessages([]);setPreviousRuns([]);setExecution(null);
-          setDraft("");setAttachments([]);setSelectedSkill(null);
         } else if(next==="work"){
           const id=location.hash.slice(1).split("/")[1];
           void workpalApi<Schema["ConversationList"]>("/conversations").then(list=>{
@@ -542,6 +446,8 @@ export function WorkPalApp({
   const [conversation, setConversation] = useState<Conversation | null>(null),
     [messages, setMessages] = useState<ConversationMessage[]>([]),
     [execution, setExecution] = useState<Execution | null>(null);
+  const drafts = useChatDrafts(auth ? auth.user?.id ?? null : undefined, conversation?.id ?? "home", skills);
+  const {draft, setDraft, attachments, setAttachments, selectedSkill, setSelectedSkill} = drafts;
   const [uploading,setUploading]=useState("");
   const [usage,setUsage]=useState<Schema["StorageUsage"]>();
   const [storageRevision,setStorageRevision]=useState(0);
@@ -558,7 +464,7 @@ export function WorkPalApp({
   },[auth?.user?.id,auth?.user?.must_change_password,view==="storage",storageKey]);
   function removeFiles(ids:Set<string>){
     const keep=(f:WorkspaceFile)=>!ids.has(f.id);
-    setAttachments(items=>items.filter(keep));
+    drafts.removeFiles(ids);
     setMessages(items=>items.map(m=>({...m,files:m.files.filter(keep)})));
     setPreviousRuns(items=>items.map(r=>({...r,files:r.files.filter(keep)})));
     setExecution(r=>r?{...r,files:r.files.filter(keep)}:r);
@@ -577,9 +483,7 @@ export function WorkPalApp({
   }
   const [chatSaving,setChatSaving]=useState(false);
   const [chatError,setChatError]=useState("");
-  const [draft, setDraft] = useState(""),
-    [attachments, setAttachments] = useState<WorkspaceFile[]>([]),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [confirmDelete, setConfirmDelete] = useState<Conversation | null>(null),
     [rename, setRename] = useState<Conversation | null>(null),
     [renameText, setRenameText] = useState("");
@@ -599,7 +503,7 @@ export function WorkPalApp({
   }, [rename, confirmDelete]);
   const chatScroll = useChatScroll(
     conversation?.id ?? null,
-    view === "work",
+    view === "work" && !editing,
     `${messages.length}:${execution?.events.length}`,
   );
   const refreshAuth = useCallback(
@@ -632,9 +536,6 @@ export function WorkPalApp({
       setUsage(undefined); setQuotaError("");
       setAuth((old) => (old ? { ...old, user: null } : old));
       setConversation(null);
-      setDraft("");
-      setAttachments([]);
-      setSelectedSkill(null);
       setConversations([]);
       setCatalogReady(false);
       setMessages([]);
@@ -689,6 +590,17 @@ export function WorkPalApp({
     }
     setExecution(result);
   },setError);
+  // A second tab may send a correction while this one is following the stream.
+  const latestInstruction = execution?.events.slice().reverse().find(event=>event.instruction_id)?.instruction_id;
+  const missingInstruction = latestInstruction && !messages.some(m=>m.id===latestInstruction);
+  useEffect(()=>{
+    if(!conversation || !missingInstruction || !execution || terminal.has(execution.status))return;
+    let current=true;
+    workpalApi<Schema["ConversationMessages"]>("/conversations/"+conversation.id+"/messages")
+      .then(data=>{if(current)setMessages(data.items);})
+      .catch(e=>{if(current)setError(e.message);});
+    return ()=>{current=false;};
+  },[conversation?.id,execution?.status,latestInstruction,missingInstruction]);
 
   async function navigate(next: View) {
     if(!enabled(next,auth?.modules)) next="home";
@@ -702,9 +614,6 @@ export function WorkPalApp({
       setMessages([]);
       setPreviousRuns([]);
       setExecution(null);
-      setDraft("");
-      setAttachments([]);
-      setSelectedSkill(null);
     }
     setView(next);
     setEditing(null);
@@ -737,9 +646,6 @@ export function WorkPalApp({
       setPreviousRuns(runs.slice(1));
       setExecution(runs[0] ?? null);
       setView("work");
-      setDraft("");
-      setAttachments([]);
-      setSelectedSkill(null);
       setDetail(null);
       setEditing(null);
     } catch (e) {
@@ -810,14 +716,28 @@ export function WorkPalApp({
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const revision = routeRevision.current;
-    if ((!conversation && view !== "home") || (!draft.trim()&&!attachments.length) || conversationUnavailable || busy || running) return;
+    if ((!conversation && view !== "home") || (!draft.trim()&&!attachments.length) || conversationUnavailable || busy) return;
+    if(running && (!draft.trim() || !conversation || execution?.conversation_id!==conversation.id))return;
     setBusy(true);
     setError("");
     try {
+      if(running && execution && conversation){
+        const item=await workpalApi<ConversationMessage>("/executions/"+execution.id+"/messages",
+          {content:draft.trim()});
+        drafts.sent(conversation.id, true);
+        if(revision!==routeRevision.current)return;
+        setMessages(items=>items.some(m=>m.id===item.id)?items:[...items,item]);
+        return;
+      }
       let target = conversation;
+      let draftKey = conversation?.id ?? "home";
       if (!target) {
         target = await workpalApi<Conversation>("/conversations", {agent_id: generalAssistantId});
         if(revision === routeRevision.current){
+          draftKey = target.id;
+          drafts.moveTo(draftKey);
+          const created = target;
+          setConversations(items=>[created,...items.filter(item=>item.id!==created.id)]);
           setConversation(target);
           history.replaceState(null, "", "#work/"+target.id);
           setView("work");
@@ -828,12 +748,10 @@ export function WorkPalApp({
         { content: draft.trim() || "请查看并说明所附材料的内容。", effort, attachment_ids: attachments.map((f) => f.id),
           skill: selectedSkill ? {id:selectedSkill.id, version:selectedSkill.published_version} : null },
       );
+      drafts.sent(draftKey);
       if(revision !== routeRevision.current){await refresh();return;}
       if(execution) setPreviousRuns(old=>[execution,...old]);
       setExecution(result);
-      setDraft("");
-      setAttachments([]);
-      setSelectedSkill(null);
       const data = await workpalApi<Schema["ConversationMessages"]>(
         "/conversations/" + target.id + "/messages",
       );
@@ -879,6 +797,7 @@ export function WorkPalApp({
       />
     );
   const user = auth.user;
+  const mainPages=primaryPages.filter(item=>enabled(item.id,auth.modules));
   const optionalPages=morePages.filter(item=>enabled(item.id,auth.modules));
   const businessView = ["console", "tuning"].includes(view);
   const currentAgent = conversation
@@ -901,8 +820,8 @@ export function WorkPalApp({
             ? r.builtin
             : true) &&
       (!search.trim() ||
-        [r.content.title, r.content.description, r.document_skill ? "Anthropic "+r.document_skill.name : ""].some((v) =>
-          v.toLowerCase().includes(search.trim().toLowerCase()),
+        [r.content.title, r.content.description, r.document_skill?.publisher, r.document_skill?.upstream, r.document_skill?.name].some((v) =>
+          v?.toLowerCase().includes(search.trim().toLowerCase()),
         )),
   );
   const title = editing
@@ -917,6 +836,8 @@ export function WorkPalApp({
 
             : view === "console"
               ? "Monitor 诊断"
+              : view === "lychee"
+                ? "LycheeRAG"
               : view === "tuning"
                 ? "B 回路仿真调优"
                 : view === "pipeline"
@@ -926,14 +847,15 @@ export function WorkPalApp({
                 : view === "account"
                   ? "账号设置"
                   : view === "admin"
-                    ? "账号管理"
+                    ? "管理中心"
                     : "智能体中心";
   const running = !!execution && !terminal.has(execution.status);
+  const awaitingAnswer = running && !!execution?.questions?.length;
   const composer = <Composer key={conversation?.id??"home"} home={view==="home"} uploading={uploading}
     draft={draft} onDraft={setDraft} effort={effort} onEffort={setEffort}
     adjustable={!!modelServices?.items.find(m=>m.id===modelServices.selected)?.adjustable_effort}
-    attachments={attachments} disabled={conversationUnavailable}
-    busy={busy} running={running} skills={skills} skill={selectedSkill} onSkill={setSelectedSkill}
+    attachments={attachments} disabled={conversationUnavailable || execution?.status==="paused"}
+    busy={busy} running={running} awaitingAnswer={awaitingAnswer} skills={skills} skill={selectedSkill} onSkill={setSelectedSkill}
     onStop={()=>{if(execution) void workpalApi<Execution>("/executions/"+execution.id+"/cancel",undefined,"POST")
       .then(result=>setExecution(current=>current?.id===result.id?result:current)).catch(e=>setError(e.message));}}
     onUpload={upload} onRemove={id=>setAttachments(old=>old.filter(f=>f.id!==id))} onSend={send}/>;
@@ -948,18 +870,18 @@ export function WorkPalApp({
             <button aria-label="收起导航" onClick={()=>setSidebarCollapsed(true)}><Icon name="panel"/></button></div>
           <nav className="wp-nav" aria-label="工作区">
             <button className={view==="home"?"active":""} aria-current={view==="home"?"page":undefined} disabled={user.must_change_password} onClick={()=>void navigate("home")}><Icon name="compose"/>新聊天</button>
-            {primaryPages.map(({id,label})=><button key={id} disabled={user.must_change_password}
-              aria-current={view===id || (controlAgents && id==="agents")?"page":undefined} className={view===id || (controlAgents && id==="agents")?"active":""} onClick={()=>void navigate(id)}><Icon name={id}/>{label}</button>)}
+            {mainPages.map(({id,label})=><button key={id} disabled={user.must_change_password}
+              aria-current={navView===id?"page":undefined} onClick={()=>void navigate(id)}><Icon name={id}/>{label}</button>)}
             {optionalPages.length>0 && <button aria-expanded={more} onClick={()=>setMore(!more)} disabled={user.must_change_password}><Icon name="more"/>更多</button>}
-            {more && <div className="wp-more">{optionalPages.map(n=><button key={n.id} aria-current={view===n.id?"page":undefined} onClick={()=>void navigate(n.id)}>{n.label}</button>)}</div>}
+            {more && <div className="wp-more">{optionalPages.map(n=><button key={n.id} aria-current={navView===n.id?"page":undefined} disabled={user.must_change_password} onClick={()=>void navigate(n.id)}>{n.label}</button>)}</div>}
           </nav>
-          {!user.must_change_password && <RecentChats items={conversations} current={view==="work"?conversation?.id:undefined}
+          {!user.must_change_password && <RecentChats items={conversations} hasDraft={drafts.hasDraft} current={view==="work"?conversation?.id:undefined}
             onOpen={openTask} onRename={item=>{setChatError("");setRename(item);setRenameText(item.title);}}
             onDelete={item=>{setChatError("");setConfirmDelete(item);}}/>}
         </div>
         <div className="wp-account" ref={profileMenu}>{profileOpen && <div className="wp-account-menu">
           <button onClick={()=>void navigate("account")}><Icon name="account"/>账号设置</button>
-          {user.is_admin && <button onClick={()=>void navigate("admin")}><Icon name="members"/>账号管理</button>}
+          {user.is_admin && <button onClick={()=>void navigate("admin")}><Icon name="members"/>管理中心</button>}
           <button onClick={async()=>{try{await workpalApi("/auth/logout",undefined,"POST"); returnToLogin();}
             catch(e){setError((e as Error).message);}}}><Icon name="logout"/>退出登录</button>
         </div>}
@@ -1012,7 +934,7 @@ export function WorkPalApp({
       </aside>
       {!sidebarCollapsed && <button className="wp-backdrop" aria-label="关闭导航" onClick={()=>setSidebarCollapsed(true)}/>}
       <main className="of-main">
-        <header className={"of-topbar" + (view === "pipeline" ? " of-topbar-compact" : "")}>
+        <header className={"of-topbar" + ((view === "pipeline" || view === "lychee") ? " of-topbar-compact" : "")}>
           <div className="of-top-heading">
             <button
               className="of-sidebar-toggle"
@@ -1034,7 +956,7 @@ export function WorkPalApp({
               <h1 title={title}>{title}</h1>
             </div>
           </div>
-          <div
+          {view !== "lychee" && view !== "admin" && <div
             className={
               "of-top-actions" +
               (view === "work" && conversation ? " has-task" : "")
@@ -1065,7 +987,7 @@ export function WorkPalApp({
                   ? "模型可用"
                   : "模型未就绪"}
             </span>
-          </div>
+          </div>}
         </header>
         {!user.must_change_password && view!=="storage" && (quotaError || (usage&&usage.used_bytes>=usage.quota_bytes)) &&
           <p className="ps-warning" role="alert"><span>{quotaError||"个人空间已满，请清理文件后再上传或生成新文件。"}</span>
@@ -1086,7 +1008,7 @@ export function WorkPalApp({
               ? "of-editor-content"
               : ["storage","agents","skills",controlAgentsView].includes(view)
               ? "lib-content"
-              : businessView
+              : businessView || view === "lychee"
               ? "of-business-content"
               : view === "pipeline" && !user.must_change_password
               ? "of-pipeline-content"
@@ -1108,6 +1030,7 @@ export function WorkPalApp({
             <p role="status">正在读取资源…</p>
           ) : editing ? (
             <ResourceEditor limits={auth.limits}
+              refresh={()=>void refresh().catch(e=>setError(e.message))}
               key={editing.resource?.id ?? editing.kind}
               {...editing}
               skills={skills}
@@ -1118,6 +1041,8 @@ export function WorkPalApp({
                 void refresh();
               }}
             />
+          ) : view === "lychee" ? (
+            <iframe title="LycheeRAG" className="of-lychee" src="/api/v1/lychee/ui" />
           ) : businessView ? (
             <div className="of-business">
               {renderControl(
@@ -1139,16 +1064,22 @@ export function WorkPalApp({
                 >
                   <div className="of-chat-inner" ref={chatScroll.content}>
                     {messages.length === 0 && !busy && <div className="of-task-intro"><h2>{conversation.agent_title}</h2><p>{conversation.greeting}</p>{!!conversation.examples?.length && <div className="wp-prompts">{conversation.examples.map((example,i)=><button key={i} onClick={()=>{setDraft(example);document.querySelector<HTMLTextAreaElement>(".wp-composer textarea")?.focus();}}>{example}</button>)}</div>}</div>}
-                    <Transcript messages={messages} runs={execution?[execution,...previousRuns]:previousRuns}/>
+                    <Transcript messages={messages} runs={execution?[execution,...previousRuns]:previousRuns}
+                      review={proposal=>{if(location.hash==="#work/"+conversation.id)setEditing({kind:"skill",proposal});}}
+                      revise={file=>{
+                        if(!attachments.some(item=>item.id===file.id))setAttachments(items=>[...items,file]);
+                        if(!draft)setDraft("请继续打磨这份 Skill，保留其他要求。需要修改的地方是");
+                        requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>(".wp-composer textarea")?.focus());
+                      }}/>
                   </div>
                 </div>
                 <div className="wp-chat-dock">
                 {chatScroll.showLatest && (
-                  <button aria-label="↓ 回到最新消息" title="回到最新消息"
-                    className="of-latest"
+                  <button aria-label={awaitingAnswer?"查看待确认的问题":"↓ 回到最新消息"} title="回到最新消息"
+                    className={awaitingAnswer?"of-latest wp-awaiting":"of-latest"}
                     onClick={chatScroll.scrollToLatest}
                   >
-                    <Icon name="send"/>
+                    {awaitingAnswer && "查看待确认的问题"}<Icon name="send"/>
                   </button>
                 )}
                 {conversationUnavailable && <p role="status">此智能体或技能已停用，请选择可用智能体开始新聊天。</p>}
@@ -1214,6 +1145,7 @@ export function WorkPalApp({
                   );
                   setConversations(items=>items.map(item=>item.id===renamed.id?renamed:item));
                   setConversation(current=>current?.id===renamed.id?renamed:current);
+                  if(view==="storage")setStorageRevision(n=>n+1);
                   setRename(null);
                 } catch (e) {
                   setChatError((e as Error).message);
@@ -1263,6 +1195,7 @@ export function WorkPalApp({
                       );
                       setStorageRevision(n=>n+1);
                       const deletedId = confirmDelete.id;
+                      drafts.remove(deletedId);
                       setConversations(items=>items.filter(item=>item.id!==deletedId));
                       setConfirmDelete(null);
                       if (conversation?.id === deletedId) void navigate("home");

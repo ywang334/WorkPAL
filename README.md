@@ -1,8 +1,8 @@
 # WorkPAL
 
-WorkPAL 是面向内网的多用户智能体工作台。用户可以在对话中分析数据、处理文档、运行代码，并在个人空间中管理附件和生成的文件。
+WorkPAL 是面向内网的多用户智能体工作台。用户可以在对话中分析数据、处理文档、运行代码，并在个人空间中按会话管理文件。管理员可按组分发注册码、设置并发与存储额度、查看用量并管理运行中的任务。
 
-[工作台使用说明](docs/工作台说明.md) · [架构与配置](docs/架构.md) · [离线依赖](docs/离线依赖.md)
+[工作台使用说明](docs/工作台说明.md) · [架构与配置](docs/架构.md) · [离线部署](docs/离线部署.md) · [离线依赖](docs/离线依赖.md)
 
 ## 系统架构
 
@@ -13,12 +13,14 @@ flowchart TB
     UI["浏览器"] <-->|消息与实时进度| Web["WorkPAL Web"]
     Web <-->|读写| Store[("账号、会话与文件")]
     Web <-->|调度与交付| OC
-    subgraph Sandbox["本轮沙箱"]
-        OC["OpenCode"] -->|按需读取| Skills["文档 Skill"]
+    Web <-->|资料检索与研究会话| RAG["LycheeRAG"]
+    RAG <-->|研究请求| Model["模型服务"]
+    subgraph Sandbox["会话沙箱"]
+        OC["OpenCode"] -->|按需读取| Skills["文档处理、批量任务与 Skill 创建"]
         OC <-->|执行与回读| Tools["命令、代码与文档程序"]
     end
-    OC <-->|本轮专属连接| Relay["WorkPAL 模型转发"]
-    Relay <-->|附加模型凭据| Model["模型服务"]
+    OC <-->|发起模型请求| Relay["宿主机转发服务"]
+    Relay <-->|附加模型凭据| Model
     classDef app fill:#e6f4ef,stroke:#39866f,color:#153c32
     classDef engine fill:#eaf1ff,stroke:#5279bd,color:#183969
     class Web,Relay app
@@ -28,9 +30,13 @@ flowchart TB
 ### 一轮对话如何执行
 
 1. **接收与调度**　Web 服务校验账号、会话和文件权限。[调度器](apps/orchestrator/chat_scheduler.py)让同一会话中的消息依次执行，不同会话可并行处理。
-2. **准备工作区**　[沙箱管理器](packages/adapters/assistant_sandbox.py)通过 Bubblewrap 启动本轮 OpenCode，恢复匹配的会话快照，将授权附件只读挂载到 `/inputs/<文件 ID>/`。本轮工具共享同一个工作区。
-3. **推理与执行**　[模型转发服务](packages/adapters/assistant_relay.py)在宿主侧附加模型密钥。普通对话先提供工具名称清单，模型通过 `workpal_load_tools` 选择所需工具，后续请求才携带这些工具的完整定义。上传文档时，模型可以直接通过 `skill` 加载 [PDF、Word、Excel 或 PowerPoint 操作说明](catalog/document-skills)。
-4. **交付与恢复**　浏览器通过 SSE 接收进度和回复。任务完成后，WorkPAL 核对空间配额，将 `/output` 中的交付物登记到个人空间，保存会话快照并释放沙箱。下一轮可延续对话，临时文件随沙箱释放。
+2. **准备工作区**　[沙箱管理器](packages/adapters/session_sandboxes.py)按账号和会话复用独立工作区。首次使用时通过 Bubblewrap 启动 OpenCode，按需恢复会话快照，将授权附件只读挂载到 `/inputs/<文件 ID>/`。本轮工具共享同一个工作区。
+3. **推理与执行**　[模型转发服务](packages/adapters/assistant_relay.py)在宿主侧附加模型密钥。OpenCode 向模型提供工具名称和功能说明，模型通过 `workpal_load_tools` 选择所需工具，后续请求才携带这些工具的完整定义。上传文档时，模型可以直接通过 `skill` 加载 [PDF、Word、Excel 或 PowerPoint 操作说明](catalog/document-skills)。
+4. **交付与恢复**　浏览器通过 SSE 接收进度和回复。任务完成后，WorkPAL 核对空间配额，将 `/output` 中的交付物登记到个人空间，保存会话快照。沙箱空闲到期后释放。展开执行记录可查看模型返回的思考文本、阶段回复和工具执行状态。
+
+### 资料库和 Skill
+
+[LycheeRAG](docs/LycheeRAG局域网集成.md) 复用站点账号和网页端口，成员共享资料库，各自管理研究会话。普通聊天支持将对话流程整理成 Skill 草稿，用户可在 Skill 中心审阅、修改并设置发布范围。
 
 ### 工程工作流
 
@@ -53,10 +59,9 @@ flowchart TB
 ```sh
 cp -n workpal.example.json workpal.json
 cp -n opencode.example.json opencode.json
-cd apps/dashboard
-npm ci
-npm run build
-cd ../..
+pnpm --dir apps/lychee-web install --frozen-lockfile
+npm --prefix apps/dashboard ci
+npm --prefix apps/dashboard run build
 ```
 
 ### 启动站点

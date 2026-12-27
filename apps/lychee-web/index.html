@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <script>
+      // The iframe has its own Object, independent of the dashboard's polyfills.
+      if (typeof Object.hasOwn !== 'function') {
+        Object.defineProperty(Object, 'hasOwn', {
+          configurable: true,
+          writable: true,
+          value: (object, key) => Object.prototype.hasOwnProperty.call(object, key)
+        });
+      }
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta
+      name="description"
+      content="LycheeRAG workspace for controlled source discovery and evidence-based investigation."
+    />
+    <title>LycheeRAG · Agent-naive Corpus Workspace</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

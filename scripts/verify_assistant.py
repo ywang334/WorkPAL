@@ -3,7 +3,7 @@
 import asyncio
 
 from apps.orchestrator.config import Settings
-from packages.adapters.assistant_profile import DOCUMENT_SKILLS
+from packages.adapters.assistant_profile import NATIVE_SKILLS
 from packages.adapters.assistant_sandbox import isolated_client
 from packages.adapters.opencode import OpenCodeClient, effective_permission
 from packages.workpal import configuration
@@ -16,8 +16,8 @@ async def verify():
             agents = await client.api("GET", "/agent")
             rules = next(agent["permission"] for agent in agents if agent["name"] == "assistant")
             skills = {s["name"] for s in await client.api("GET", "/skill")}
-            if not set(DOCUMENT_SKILLS).issubset(skills):
-                raise SystemExit(f"Missing native skills: {set(DOCUMENT_SKILLS) - skills}")
+            if not set(NATIVE_SKILLS).issubset(skills):
+                raise SystemExit(f"Missing native skills: {set(NATIVE_SKILLS) - skills}")
             if configuration()["code_execution"]["enabled"]:
                 for tool in (
                     "bash",
@@ -30,7 +30,7 @@ async def verify():
                 ):
                     if effective_permission(rules, tool) != "allow":
                         raise SystemExit(f"Missing workspace permission for {tool}")
-            print("OpenCode 工作区权限及文档技能检查通过，" + "、".join(sorted(skills)))
+            print("OpenCode 工作区权限及内置技能检查通过，" + "、".join(sorted(skills)))
     finally:
         await base.close()
 

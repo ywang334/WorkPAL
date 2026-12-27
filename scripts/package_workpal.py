@@ -63,7 +63,8 @@ def include(entry):
         return None  # The selected dashboard build is added separately.
     if entry.name in {"WorkPAL/apps/dashboard/test-results", "WorkPAL/apps/dashboard/playwright-report"}:
         return None
-    if "__pycache__" in path.parts or ".pytest_cache" in path.parts or path.suffix == ".pyc":
+    if ("__pycache__" in path.parts or ".pytest_cache" in path.parts
+            or path.suffix in (".pyc", ".tsbuildinfo") or path.name == ".lock"):
         return None
     if ("node_modules" in path.parts and "opencode-plugin" not in path.parts
             and not path.is_relative_to("WorkPAL/runtime/sandbox/document-tools/node_modules")):
@@ -75,6 +76,8 @@ def build(release=ROOT / "release"):
     dashboard = Path(os.environ.get("DEMO_DASHBOARD_BUILD_OUT", ROOT / "apps/dashboard/dist"))
     if not (dashboard / "index.html").is_file():
         raise FileNotFoundError(f"Missing dashboard build in {dashboard}")
+    if not (dashboard / "assets/lychee/index.html").is_file():
+        raise FileNotFoundError(f"Missing LycheeRAG build in {dashboard}")
     kit = ROOT / "runtime/sandbox"
     installed = {f"{d.name}=={d.version}" for d in distributions(path=[str(kit / "addons")])}
     locked = set((kit / "addons.lock").read_text().splitlines())
@@ -88,26 +91,37 @@ def build(release=ROOT / "release"):
         with (kit / name).open("rb") as asset:
             if hashlib.file_digest(asset, "sha256").hexdigest() != expected:
                 raise ValueError(f"Offline document asset damaged: {name}")
-    from packages.adapters.assistant_profile import DOCUMENT_SKILLS
+    from packages.adapters.assistant_profile import native_skills
     from scripts.prepare_document_runtime import verify_tree
 
     verify_tree(kit / "document-tools")
 
-    for skill in DOCUMENT_SKILLS:
-        if not (ROOT / "catalog/document-skills" / skill / "SKILL.md").is_file():
-            raise ValueError(f"Missing document skill: {skill}")
+    list(native_skills(ROOT / "catalog"))  # Verify the same source tree used by OpenCode.
     for required in ("runtime/python/bin/python3",
+                     "lychee_rag/storage/migrations/0011_workpal_owners.sql",
+                     "lychee_rag/application/service.py",
                      "runtime/sandbox/document-tools/usr/lib/libreoffice/program/soffice.bin",
                      "runtime/sandbox/document-tools/usr/bin/pdftoppm",
                      "runtime/sandbox/document-tools/usr/bin/bash",
+                     "runtime/sandbox/document-tools/usr/bin/zip",
+                     "runtime/sandbox/document-tools/usr/bin/unzip",
                      "runtime/sandbox/document-tools/usr/bin/mawk",
                      "runtime/sandbox/document-tools/node_modules/docx/package.json",
                      "runtime/sandbox/document-tools/node_modules/sharp/package.json",
                      "runtime/sandbox/document-tools/python/pdf2image/__init__.py",
-                     "catalog/.opencode/agents/assistant.md", "packages/adapters/document_guest.py",
+                     "catalog/.opencode/agents/assistant.md", "packages/adapters/assistant_guest.py",
+                     "catalog/workpal-skills/batch-files/scripts/batch.py",
+                     "catalog/workpal-skills/batch-files/scripts/groups.py",
+                     "catalog/workpal-skills/batch-files/references/workers.md",
+                     "catalog/workpal-skills/batch-files/LICENSE",
+                     "catalog/workpal-skills/batch-files/NOTICE",
+                     "catalog/workpal-skills/skill-creator/scripts/package_skill.py",
+                     "catalog/workpal-skills/skill-creator/LICENSE.txt",
+                     "catalog/workpal-skills/skill-creator/NOTICE",
                      "catalog/document-skills/LICENSE", "catalog/document-skills/NOTICE",
                      "runtime/sandbox/node/node", "runtime/sandbox/document-tools/node_modules/pptxgenjs/package.json",
-                     "packages/adapters/python_guest.py", "packages/adapters/javascript_guest.cjs",
+                     "runtime/sandbox/document-tools/python/markitdown/__main__.py",
+                     "runtime/sandbox/document-tools/python/pytesseract/pytesseract.py",
                      "runtime/sandbox/documents/rapidocr/models/PP-OCRv6_det_small.onnx",
                      "runtime/sandbox/documents/rapidocr/models/PP-OCRv6_rec_small.onnx",
                      "runtime/sandbox/documents/rapidocr/models/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
@@ -119,6 +133,10 @@ def build(release=ROOT / "release"):
                      "runtime/libarchive/libarchive.so.13", "runtime/fonts/wqy-microhei.ttc"):
         if not (ROOT / required).is_file():
             raise FileNotFoundError(f"Missing offline runtime file: {required}")
+    for command in ("markitdown", "pytesseract"):
+        path = ROOT / "packages/adapters/sandbox_bin" / command
+        if not path.is_file() or not os.access(path, os.X_OK):
+            raise ValueError(f"Missing executable document command: {path}")
     with (ROOT / "bin/opencode").open("rb") as binary:
         checksum = hashlib.file_digest(binary, "sha256").hexdigest()
     if checksum != json.loads((ROOT / "bin/upstream.json").read_text())["sha256"]:
@@ -128,7 +146,7 @@ def build(release=ROOT / "release"):
     with tempfile.TemporaryDirectory(dir=release) as temporary:
         archive = Path(temporary) / dest.name
         with tarfile.open(archive, "w:gz", compresslevel=3) as output:
-            for item in ("apps", "packages", "catalog", "runtime", "bin", "migrations", "examples",
+            for item in ("apps", "lychee_rag", "packages", "catalog", "runtime", "bin", "migrations", "examples",
                          "schemas", "scripts", "run", "README.md", "requirements.lock", "pyproject.toml",
                          "docs/api/openapi.json", "deploy/workpal.service", "deploy/install.sh",
                          "docs/架构.md", "docs/工作台说明.md", "docs/更新说明.md",

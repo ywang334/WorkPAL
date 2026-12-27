@@ -5,9 +5,14 @@ from pathlib import Path
 
 DEFAULTS = json.loads(Path(__file__).with_name("resources.json").read_text(encoding="utf-8"))
 SITE_DEFAULTS = {
+    "modules": {"lychee": DEFAULTS["modules"]["lychee"]},
+    "lychee": DEFAULTS["lychee"],
     "user_management": DEFAULTS["user_management"],
     "scheduling": DEFAULTS["scheduling"],
-    "sessions": {key: DEFAULTS["sessions"][key] for key in ("startup_seconds", "save_seconds")},
+    "sessions": {
+        key: DEFAULTS["sessions"][key]
+        for key in ("history_retention_days", "startup_seconds", "save_seconds", "idle_seconds")
+    },
 }
 SITE_KEYS = ("server", "paths", "network")
 
@@ -40,7 +45,9 @@ def resolve_settings(site):
     for group, defaults in DEFAULTS.items():
         result[group] = {**defaults, **result.get(group, {})}
         for key, value in result[group].items():
-            minimum = 0 if (group, key) == ("transport", "output_continuations") else 1
+            minimum = 0 if (group, key) in {
+                ("transport", "output_continuations"), ("sessions", "history_retention_days")
+            } else 1
             if type(value) is not type(defaults[key]) or type(value) is int and value < minimum:
                 raise ValueError(f"Invalid {group}.{key}")
             if group == "model_access" and not all(isinstance(v, str) and v for v in value):

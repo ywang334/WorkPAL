@@ -1,0 +1,56 @@
+.sk-assist,.sk-draft,.sk-preview,.sk-files {font-size:14px;color:#242424;line-height:1.55;min-width:0;overflow-wrap:anywhere}
+.sk-assist,.sk-draft {border:1px solid #dedede;background:white;border-radius:17px;box-shadow:0 2px 6px #00000004}
+.sk-assist {margin:0 0 25px}
+.sk-draft {padding:15px 17px;max-width:465px;margin:14px 0}
+.sk-draft .sk-row+.sk-row {margin-top:13px;justify-content:flex-end}
+.sk-draft a,.sk-download,.sk-body a {color:#555;text-decoration:none;font-size:13px;display:inline-flex;align-items:center;gap:5px}
+.sk-draft a {margin-left:auto;min-width:0}
+.sk-download {margin-top:14px}
+.sk-download:hover,.sk-draft a:hover,.sk-body a:hover {color:#171717;text-decoration:underline}
+.sk-draft svg,.sk-download svg {width:17px;height:17px;flex:none}
+.sk-row,.sk-path,.workpal-root button.sk-toggle {display:flex;align-items:center;gap:10px;min-width:0}
+.sk-row {flex-wrap:wrap;justify-content:space-between}
+.sk-row button {display:inline-flex;align-items:center;gap:5px}
+.sk-draft button:not(.lib-primary) {font-size:14px;color:#444;background:white;border:1px solid #ddd;border-radius:22px;padding:8px 14px;min-height:39px}
+.sk-draft button:not(.lib-primary):hover {background:#f7f7f7}
+.workpal-root button.sk-toggle {font-size:14px;background:transparent;border:none;text-align:left;width:100%;padding:15px 17px;border-radius:17px}
+.sk-toggle strong {white-space:nowrap;font-weight:600}
+.sk-toggle span {font-size:13px;color:#666}
+.sk-toggle svg {flex:none}
+.sk-toggle svg:last-child {margin-left:auto}
+.sk-body,.sk-files,.sk-selection {display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.sk-body {padding:0 17px 16px}
+.sk-assist button:disabled {opacity:.52}
+.workpal-root .sk-body textarea {width:100%;min-width:0;padding:12px 14px;resize:vertical;font:inherit;box-sizing:border-box;border:1px solid #dadada;border-radius:12px}
+.sk-body small,.sk-files small,.sk-path small,.lib-stage>small {font-size:13px;font-weight:400;color:#666;line-height:1.6}
+.sk-body .sk-row {justify-content:flex-end}
+.sk-undo {padding:0 16px 12px;color:#666;font-size:13px}
+.sk-undo button {font-size:13px;min-height:32px;padding:5px 12px}
+.sk-body a {margin-right:auto}
+.workpal-root .sk-selection label {margin:0;display:flex;flex-direction:row;align-items:center;gap:8px;font:inherit;overflow-wrap:anywhere}
+.workpal-root .sk-selection input {margin:0;width:16px;height:16px;flex:none;accent-color:#232323}
+.sk-note {white-space:pre-wrap;margin:0;color:#4a4a4a;max-height:13em;overflow:auto}
+.sk-draft [role=alert],.sk-assist [role=alert],.sk-files [role=alert] {font-size:13px;color:#aa3030;margin:6px 0}
+.sk-preview {border:1px solid #e2e2e2;border-radius:14px;overflow:hidden;background:#fafafa}
+.sk-path {padding:13px 15px 6px}
+.sk-path small {margin-left:auto;white-space:nowrap}
+.sk-path svg {flex:none;color:#686868}
+.sk-tabs {display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.sk-preview .sk-tabs {padding:6px 12px 13px;max-height:160px;overflow:auto}
+.workpal-root .sk-tabs button {min-height:32px;padding:5px 11px;font-size:13px;border:1px solid #e2e2e2;border-radius:20px;background:white;color:#414141;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.workpal-root .sk-tabs button[aria-pressed=true] {background:#292929;color:white;border-color:#292929}
+.sk-preview pre,.lib-stage .sk-files textarea {font:13px/1.65 ui-monospace,Consolas,monospace;color:#303030;tab-size:2}
+.sk-preview pre {max-height:380px;min-height:90px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:15px 17px;background:white;border-top:1px solid #e6e6e6;margin:0}
+.sk-files .sk-row>input,.sk-files .sk-row>select {flex:1 1 160px;min-width:0}
+.sk-files textarea {resize:vertical}
+@media (max-width:560px){
+ .sk-draft,.sk-body {padding:12px}
+ .sk-body {padding-top:0}
+ .workpal-root button.sk-toggle {padding:12px;gap:7px}
+ .sk-toggle span,.sk-body small {font-size:12px}
+ .sk-draft .sk-row {gap:6px}
+ .sk-draft a {max-width:100%}
+ .workpal-root .sk-tabs button {padding:5px 8px}
+ .sk-preview pre {padding:12px;max-height:305px}
+ .lib-editor .lib-wizard-actions,.lib-editor .lib-wizard-actions>div {flex-wrap:wrap}
+}

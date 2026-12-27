@@ -100,7 +100,7 @@ def test_concurrent_accounts_one_job_per_chat_independent_tool_and_cancel(office
         if message["content"] == "A":
             started.set()
             await asyncio.Event().wait()
-        result = await sample_turn(engine, args[1], "run_python", {"code":"print(6*7)"})
+        result = await sample_turn(engine, args[1], "python", {"code":"print(6*7)"})
         assert result["stdout"].strip() == "42"
         return "B完成"
 

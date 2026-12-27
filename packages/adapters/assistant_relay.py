@@ -1,8 +1,9 @@
 """A private socket for one turn. No general network or host API is forwarded."""
 
+import asyncio
 import hmac
 import json
-import socket
+import secrets
 from contextlib import asynccontextmanager
 
 import httpx
@@ -10,6 +11,7 @@ import uvicorn
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
+from uvicorn.server import ServerState
 
 from packages.adapters.chat_context import CONTEXT_TOOLS
 from packages.adapters.tool_loading import LoadTools, TurnTools
@@ -94,28 +96,40 @@ def routes(connection, invoke, upstream, tool_key, tools=None):
 
 
 @asynccontextmanager
-async def relay(path, connection, invoke, tool_key, tools):
+async def relay(directory, connection, invoke, tools):
+    path = directory / "relay.sock"
+    key_file = directory / ".tool-key"
+    tool_key = secrets.token_urlsafe(32)
     async with httpx.AsyncClient(
         timeout=httpx.Timeout(None, connect=15), follow_redirects=False
     ) as upstream:
-        server = uvicorn.Server(
-            uvicorn.Config(
-                routes(connection, invoke, upstream, tool_key, tools),
-                log_config=None,
-                access_log=False,
-                proxy_headers=False,
-                lifespan="off",
-                ws="none",
-                timeout_graceful_shutdown=1,
-            )
+        config = uvicorn.Config(
+            routes(connection, invoke, upstream, tool_key, tools),
+            log_config=None,
+            access_log=False,
+            proxy_headers=False,
+            lifespan="off",
+            ws="none",
         )
-        # Start only the HTTP protocol. The parent process owns signals and lifecycle.
-        server.config.load()
-        server.lifespan = server.config.lifespan_class(server.config)
-        with socket.socket(socket.AF_UNIX) as sock:
-            sock.bind(str(path))
-            await server.startup(sockets=[sock])
-            try:
-                yield
-            finally:
-                await server.shutdown(sockets=[sock])
+        # The main service owns Uvicorn's process lifecycle. Each turn only owns
+        # an HTTP protocol listener, its keep-alive connections and in-flight requests.
+        config.load()
+        state = ServerState()
+        listener = await asyncio.get_running_loop().create_unix_server(
+            lambda: config.http_protocol_class(config=config, server_state=state, app_state={}),
+            path=path,
+        )
+        try:
+            key_file.write_text(tool_key, encoding="ascii")
+            yield
+        finally:
+            listener.close()
+            key_file.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+            for peer in tuple(state.connections):
+                peer.transport.close()
+            tasks = tuple(state.tasks)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await listener.wait_closed()

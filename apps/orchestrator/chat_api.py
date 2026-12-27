@@ -21,6 +21,7 @@ from packages.adapters.platform_store import (
     users,
 )
 from packages.adapters.resource_library import GENERAL_AGENT
+from packages.adapters.skill_bundle import download_bundle, invalid, read_draft
 from packages.contracts.common import now, uid
 from packages.contracts.office import (
     AgentWrite,
@@ -28,19 +29,25 @@ from packages.contracts.office import (
     ConversationCreate,
     ConversationInfo,
     ConversationList,
+    ConversationMessage,
     ConversationMessages,
     ConversationRename,
     Credentials,
     ExecutionInfo,
+    ExecutionMessage,
+    ExecutionNote,
     FileInfo,
     MessageCreate,
     PasswordChange,
+    QuestionReply,
     Registration,
     ResourceInfo,
     ResourceList,
     ResourceState,
+    SkillContent,
     SkillWrite,
     StorageDelete,
+    StorageGroups,
     StoragePage,
     StorageUsage,
     UserInfo,
@@ -129,13 +136,18 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
         )
 
     @app.post("/api/v1/auth/register", response_model=UserInfo, status_code=201)
-    async def register(body: Registration, request: Request):
+    def register(body: Registration, request: Request):
         auth_write(request)
         if not app.state.platform.initialized():
             raise DomainError(
-                "SETUP_REQUIRED", "请管理员先执行 deploy.sh init-admin 初始化账号", 409
+                "SETUP_REQUIRED", "请先停服，在 WorkPAL 目录执行 ./run init-admin 创建管理员", 409
             )
-        return app.state.platform.create_user(body.username, body.display_name, body.password)
+        from packages.adapters.administration import validate_invitation
+
+        validate_invitation(app.state.db.engine, body.registration_code)
+        return app.state.platform.create_user(
+            body.username, body.display_name, body.password, registration_code=body.registration_code
+        )
 
     @app.post("/api/v1/auth/login", response_model=AuthInfo)
     async def login(body: Credentials, request: Request, response: Response):
@@ -182,6 +194,9 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
         response.delete_cookie("office_session")
         return {"ok": True}
 
+    from apps.orchestrator.admin_api import install_admin, stop_account
+    install_admin(app, identity, writer, admin)
+
     @app.get("/api/v1/admin/users", response_model=list[UserInfo])
     async def list_users(user=Depends(identity)):
         admin(user)
@@ -196,11 +211,34 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
         admin(auth[0])
         if user_id == auth[0] and body.password is not None:
             raise DomainError("SELF_PASSWORD_RESET", "请在账号设置中修改自己的密码", 409)
-        return app.state.platform.update_user(user_id, **body.model_dump(exclude_none=True))
+        result = app.state.platform.update_user(user_id, **body.model_dump(exclude_none=True))
+        if body.disabled:
+            await stop_account(app, user_id)
+        if body.disabled or body.password is not None:
+            await app.state.chat.sandboxes.invalidate(user_id)
+        return result
 
     @app.get("/api/v1/skills", response_model=ResourceList)
     async def list_skills(user=Depends(identity)):
         return dict(schema_version="1.0", items=app.state.chat.resources.list("skill", user))
+
+    @app.get("/api/v1/files/{file_id}/skill", response_model=SkillContent)
+    def preview_skill(file_id: str, user=Depends(identity)):
+        row, path = app.state.chat.files.require(file_id, user)
+        if row["data"]["suffix"] != ".skill":
+            raise invalid("请选择 .skill 草稿文件。")
+        return read_draft(path)
+
+    @app.get("/api/v1/skills/{resource_id}/download")
+    def export_skill(resource_id: str, user=Depends(identity)):
+        item = app.state.chat.resources.get(resource_id, user)
+        if item.kind != "skill" or not getattr(item.content, "name", ""):
+            raise DomainError("NOT_FOUND", status=404)
+        data = item.content.model_dump()
+        return Response(
+            download_bundle(data), media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{data["name"]}.skill"'},
+        )
 
     @app.post("/api/v1/skills", response_model=ResourceInfo, status_code=201)
     async def create_skill(body: SkillWrite, auth=Depends(writer)):
@@ -324,8 +362,21 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
         with app.state.db.engine.connect() as c:
             return personal_storage.usage(c, user)
 
+    @app.get("/api/v1/storage/groups", response_model=StorageGroups)
+    async def storage_groups(
+        origin: Literal["all", "uploaded", "generated"] = "all",
+        sort: Literal["recent", "size"] = "recent",
+        search: str = Query("", max_length=256),
+        offset: int = Query(0, ge=0, le=2147483647),
+        limit: int = Query(25, ge=1, le=200),
+        user=Depends(identity),
+    ):
+        with app.state.db.engine.connect() as c:
+            return personal_storage.list_groups(c, user, origin, search, sort, offset, limit)
+
     @app.get("/api/v1/storage/files", response_model=StoragePage)
     async def stored_files(
+        group_id: str | None = Query(None, min_length=1, max_length=64),
         origin: Literal["all", "uploaded", "generated"] = "all",
         sort: Literal["recent", "size"] = "recent",
         search: str = Query("", max_length=256),
@@ -335,7 +386,7 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
     ):
         with app.state.db.engine.connect() as c:
             return personal_storage.list_files(
-                c, user, app.state.chat.files.info, origin, search, sort, offset, limit
+                c, user, app.state.chat.files.info, origin, search, sort, offset, limit, group_id
             )
 
     @app.post("/api/v1/storage/delete")
@@ -345,6 +396,7 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
             app.state.db, user, "storage/delete", key, body,
             lambda c: app.state.chat.sessions.delete_files(c, user, body.file_ids),
         )
+        await app.state.chat.sandboxes.invalidate(user, files=body.file_ids)
         app.state.chat.cleanup_requested.set()
         return result
 
@@ -421,6 +473,7 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
         with app.state.db.engine.begin() as c:
             app.state.chat.conversation(conversation_id, auth[0], c)
             app.state.chat.sessions.delete(c, conversation_id, auth[0])
+        await app.state.chat.sandboxes.invalidate(auth[0], conversation=conversation_id)
         app.state.chat.cleanup_requested.set()
         return {"ok": True}
 
@@ -507,10 +560,16 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
                     id=message["id"], conversation_id=conversation_id, data=message
                 )
             )
-            for file_id in body.attachment_ids:
+            # Reuse adds a message reference without moving the original file's folder.
+            if body.attachment_ids:
                 c.execute(
                     files.update()
-                    .where(files.c.id == file_id, files.c.owner_id == user, files.c.execution_id.is_(None))
+                    .where(
+                        files.c.id.in_(body.attachment_ids),
+                        files.c.owner_id == user,
+                        files.c.execution_id.is_(None),
+                        files.c.conversation_id.is_(None),
+                    )
                     .values(conversation_id=conversation_id)
                 )
             current = app.state.chat.conversation(conversation_id, user, c)
@@ -535,9 +594,74 @@ def install_routes(app, identity, writer, write_idempotent, lan_peer_allowed):
         app.state.chat.wake.set()
         return app.state.chat.info(result["id"], user)
 
+    @app.post("/api/v1/executions/{execution_id}/messages", response_model=ConversationMessage,
+              status_code=202)
+    async def add_instruction(execution_id: str, body: ExecutionMessage, auth=Depends(writer)):
+        user, key = auth
+        chat = app.state.chat
+        text = body.content.strip()
+        if not text:
+            raise DomainError("INVALID_MESSAGE", "请输入补充要求。", 422)
+        added = False
+
+        def action(c):
+            nonlocal added
+            row = c.execute(select(executions).where(
+                executions.c.id == execution_id, executions.c.owner_id == user
+            )).mappings().first()
+            if not row or row["data"]["kind"] != "agent":
+                raise DomainError("NOT_FOUND", status=404)
+            data = row["data"]
+            cid = data["conversation_id"]
+            conversation = chat.conversation(cid, user, c)
+            if row["data"].get("admin_paused") or row["status"] not in ("queued", "running") or (
+                row["status"] == "running" and execution_id not in chat.inputs
+                and (data.get("session_id") or execution_id not in chat.active)
+            ):
+                raise DomainError("TURN_CLOSED", "本轮已结束或正在保存，请稍后发送。", 409)
+            stamp = now()
+            item = dict(id=uid(), role="user", content=text, files=[],
+                        execution_id=execution_id, created_at=stamp)
+            c.execute(messages.insert().values(id=item["id"], conversation_id=cid, data=item))
+            c.execute(conversations.update().where(conversations.c.id == cid).values(
+                data={**conversation, "updated_at": stamp}
+            ))
+            data["events"].append(dict(time=stamp, label="已收到补充要求，将在下一步应用",
+                                       instruction_id=item["id"]))
+            c.execute(executions.update().where(executions.c.id == execution_id).values(data=data))
+            added = True
+            return {"id": item["id"]}
+
+        result = write_idempotent(app.state.db, user, "chat/instructions/" + execution_id,
+                                key, body, action)
+        if added:
+            # The scheduler and HTTP handlers share one loop. Before claim, the
+            # durable messages are read together when the execution starts.
+            if inbox := chat.inputs.get(execution_id):
+                inbox.add(text)
+            chat.feed.changed(execution_id)
+        with app.state.db.engine.connect() as c:
+            item = c.execute(select(messages.c.data)
+                .join(conversations, conversations.c.id == messages.c.conversation_id)
+                .where(messages.c.id == result["id"], conversations.c.owner_id == user)
+            ).scalar_one_or_none()
+        if not item:
+            raise DomainError("NOT_FOUND", status=404)
+        return item
+
+    @app.post("/api/v1/executions/{execution_id}/questions/{question_id}", response_model=dict[str, bool])
+    async def answer_question(execution_id: str, question_id: str, body: QuestionReply, auth=Depends(writer)):
+        await app.state.chat.answer_question(execution_id, auth[0], question_id, body.answers)
+        return {"ok": True}
+
     @app.get("/api/v1/executions/{execution_id}", response_model=ExecutionInfo)
     async def execution_info(execution_id: str, user=Depends(identity)):
         return app.state.chat.info(execution_id, user)
+
+    @app.get("/api/v1/executions/{execution_id}/notes", response_model=list[ExecutionNote])
+    async def execution_notes(execution_id: str, response: Response, user=Depends(identity)):
+        response.headers["Cache-Control"] = "private, no-store"
+        return await app.state.chat.execution_notes(execution_id, user)
 
     @app.get("/api/v1/executions/{execution_id}/output")
     async def execution_stream(execution_id: str, request: Request, user=Depends(identity)):

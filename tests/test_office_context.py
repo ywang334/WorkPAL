@@ -30,4 +30,4 @@ def test_no_catalog_or_manual_selection(office):
     assert c.get("/api/v1/tools").status_code == 404
     assert all("tools" not in r["content"] for r in c.get("/api/v1/agents").json()["items"])
     url=f"/api/v1/conversations/{conversation(c)}/messages"
-    assert c.post(url,headers=headers(c),json={"content":"hello","tool_ids":["run_python"]}).status_code==422
+    assert c.post(url,headers=headers(c),json={"content":"hello","tool_ids":["python"]}).status_code==422

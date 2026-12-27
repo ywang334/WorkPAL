@@ -12,13 +12,21 @@
     "tool_jobs": 256,
     "per_user": 8
   },
+  "lychee": {
+    "model_service": "",
+    "embedding_url": "",
+    "document_import_python": ""
+  },
   "modules": {
+    "lychee": true,
     "monitor": true,
     "tuning": true,
     "st_code": true,
     "engineering": true
   },
   "sessions": {
+    "history_retention_days": 30,
+    "idle_seconds": 900,
     "cleanup_seconds": 60,
     "policy_cache_seconds": 30,
     "startup_seconds": 300,
@@ -63,6 +71,8 @@
     "visual_png_bytes": 1800000,
     "visual_batch": 6,
     "skill_chars": 1048576,
+    "skill_files": 512,
+    "skill_bytes": 8388608,
     "agent_skills": 256,
     "tool_seconds": 1800
   },

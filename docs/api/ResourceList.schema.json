@@ -61,6 +61,30 @@
           "title": "Name",
           "type": "string"
         },
+        "publisher": {
+          "title": "Publisher",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "document",
+            "general"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "upstream": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Upstream"
+        },
         "source": {
           "anyOf": [
             {
@@ -75,7 +99,9 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "publisher",
+        "category"
       ],
       "title": "DocumentSkill",
       "type": "object"
@@ -181,6 +207,19 @@
     "SkillContent": {
       "additionalProperties": false,
       "properties": {
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Files",
+          "type": "object"
+        },
         "title": {
           "maxLength": 80,
           "minLength": 1,

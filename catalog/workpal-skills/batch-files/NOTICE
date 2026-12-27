@@ -1,0 +1,15 @@
+The batch-files instructions and worker protocol are adapted from Qwen Code's batch skill.
+Copyright 2025 Google LLC
+Copyright 2025 Qwen
+Apache License 2.0 (see LICENSE)
+
+Upstream https://github.com/QwenLM/qwen-code/blob/86f6043787ea9b9c350d18513b86dbd980cb4e09/packages/core/src/skills/bundled/batch/SKILL.md
+Git blob 5571fafdc80766fb2a786dfa0589175db26a4df4
+
+WorkPAL adaptation
+Translated the workflow and adapted file discovery, chunk sizing, worker prompts, result
+verification and preview mode to OpenCode in an offline, read-only attachment workspace.
+Local Python helpers implement ordered checkpoints and reconciliation of per-file results.
+
+Additional design reference for local per-file checkpoints (no copied implementation)
+https://github.com/claude-office-skills/skills/blob/main/batch-processor/SKILL.md

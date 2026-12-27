@@ -45,6 +45,8 @@ def main():
         os.environ[stage + "_MODEL_TIMEOUT_SECONDS"] = str(workflow["model_seconds"])
     if args.command == "init-admin":
         os.execl(sys.executable, sys.executable, "-m", "scripts.init_admin")
+    if cfg["modules"]["lychee"]:
+        (installation_path("state") / "lychee-corpus").mkdir(parents=True, exist_ok=True)
     children = []
     stopping = False
 

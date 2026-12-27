@@ -2,9 +2,10 @@ import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import type {FormEvent, ReactNode, RefObject} from "react";
 import type {WorkspaceFile, Resource} from "./workpal-api";
 
-export const attachmentFormats=".bmp,.bz2,.csv,.db,.dbf,.doc,.docx,.dotx,.duckdb,.dxf,.eml,.flac,.geojson,.gif,.gpx,.gz,.htm,.html,.ics,.ini,.jpeg,.jpg,.json,.jsonl,.kml,.log,.mat,.md,.mp3,.ndjson,.npy,.npz,.obj,.odp,.ods,.odt,.ogg,.parquet,.pdf,.png,.potx,.ppt,.pptx,.prj,.rar,.rtf,.shp,.shx,.sql,.sqlite,.sqlite3,.srt,.stl,.svg,.tar,.tex,.tif,.tiff,.toml,.tsv,.txt,.vtt,.wav,.webp,.xls,.xlsb,.xlsm,.xlsx,.xltx,.xml,.xz,.yaml,.yml,.zip";
+export const attachmentFormats=".bmp,.bz2,.csv,.db,.dbf,.doc,.docx,.dotx,.duckdb,.dxf,.eml,.flac,.geojson,.gif,.gpx,.gz,.htm,.html,.ics,.ini,.jpeg,.jpg,.json,.jsonl,.kml,.log,.mat,.md,.mp3,.ndjson,.npy,.npz,.obj,.odp,.ods,.odt,.ogg,.parquet,.pdf,.png,.potx,.ppt,.pptx,.prj,.rar,.rtf,.shp,.shx,.skill,.sql,.sqlite,.sqlite3,.srt,.stl,.svg,.tar,.tex,.tif,.tiff,.toml,.tsv,.txt,.vtt,.wav,.webp,.xls,.xlsb,.xlsm,.xlsx,.xltx,.xml,.xz,.yaml,.yml,.zip";
 
 const paths: Record<string,string> = {
+  lychee: "M3 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0Zm0 0v11c0 1.7 3.6 3 8 3m8-14v4M3 11c0 1.7 3.6 3 8 3m9 2a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Zm-1 2.5L22 21.5",
   compose: "M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7 M11 14l1-4L19 3a1.5 1.5 0 0 1 2 2l-7 8-3 1Z",
   panel: "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M9 4v16",
   agents: "M10 3C9 9 8 10 2 11c6 1 7 2 8 9 1-7 2-8 8-9-6-1-7-2-8-8Z M19 2v5m-2.5-2.5h5 M19 15v6m-3-3h6",
@@ -105,6 +106,7 @@ function usePopupPosition(anchor: RefObject<HTMLDivElement | null>, menu: string
   }, [anchor,menu]);
 }
 type ComposerProps = {
+  awaitingAnswer:boolean;
   home:boolean; uploading:string;
   draft:string; onDraft:(s:string)=>void; attachments:WorkspaceFile[]; onRemove:(id:string)=>void;
   onUpload:(files:FileList|null)=>void; skills:Resource[]; skill:Resource|null; onSkill:(skill:Resource|null)=>void;
@@ -153,6 +155,7 @@ export function Composer(p:ComposerProps) {
     return ()=>observer.disconnect();
   },[]);
   const locked=p.busy||p.disabled||p.running;
+  const canSend=!p.busy&&!p.disabled&&!!(p.draft.trim()||(!p.running&&p.attachments.length));
   const visible=p.skills.filter(s=>s.published_version>0&&!s.archived&&(s.content.title+" "+s.content.description).toLowerCase().includes(query.trim().toLowerCase()));
   return <form ref={form} className="wp-composer" onSubmit={p.onSend}
     onDragOver={e=>{
@@ -193,21 +196,22 @@ export function Composer(p:ComposerProps) {
             {!visible.length&&<p>没有匹配的 Skill</p>}</div>
         </div>}
       </div>
-      <textarea ref={field} rows={1} aria-label="任务要求" placeholder={p.draft?"":"询问 WorkPAL"} value={p.draft}
-        disabled={p.disabled || (p.busy&&!p.uploading)} readOnly={!!p.uploading} onChange={e=>p.onDraft(e.target.value)}
+      <textarea ref={field} rows={1} aria-label="任务要求" placeholder={p.draft?"":p.awaitingAnswer?"补充要求，问题请在上方回答":p.running?"补充或调整要求":"询问 WorkPAL"} value={p.draft}
+        disabled={p.disabled || (p.busy&&!p.uploading&&!p.running)} readOnly={!!p.uploading||(p.busy&&p.running)} onChange={e=>p.onDraft(e.target.value)}
         onPaste={e=>{if(!locked&&e.clipboardData.files.length&&!e.clipboardData.getData("text/plain")){
           e.preventDefault();p.onUpload(e.clipboardData.files);
         }}}
-        onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!locked&&(p.draft.trim()||p.attachments.length)) form.current?.requestSubmit();}}}/>
-      {p.adjustable ? <div ref={effortControl} className="wp-control wp-effort">
+        onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(canSend) form.current?.requestSubmit();}}}/>
+      {p.running ? <button type="button" className="wp-send wp-stop" aria-label="停止生成" title="停止生成" onClick={p.onStop}><Icon name="stop"/></button> :
+      p.adjustable ? <div ref={effortControl} className="wp-control wp-effort">
         <button type="button" className="wp-effort-button" aria-label={"调整思考强度，当前"+names[p.effort]} aria-expanded={menu==="effort"} disabled={locked} onClick={()=>setMenu(menu==="effort"?null:"effort")}>{names[p.effort]}<Icon name="down"/></button>
         {menu==="effort"&&<div className="wp-popup wp-effort-menu"><header><strong>思考强度</strong><span>{names[p.effort]}</span></header>
           <input autoFocus aria-label="思考强度" aria-valuetext={names[p.effort]} type="range" min="0" max="2" step="1" value={efforts.indexOf(p.effort)} onChange={e=>p.onEffort(efforts[Number(e.target.value)])}/>
           <div className="wp-scale" aria-hidden="true"><span>低</span><span>中</span><span>高</span></div>
         </div>}
       </div> : <span className="wp-fixed-effort" title="此模型使用固定思考配置">模型默认</span>}
-      {p.running ? <button type="button" className="wp-send" aria-label="停止生成" onClick={p.onStop}><Icon name="stop"/></button> :
-        <button className="wp-send" aria-label="发送消息" disabled={(!p.draft.trim()&&!p.attachments.length)||locked}><Icon name="send"/></button>}
+      <button type="submit" className="wp-send" aria-label={p.running?"发送补充要求":"发送消息"}
+        title={p.running?"发送补充要求":"发送消息"} disabled={!canSend}><Icon name="send"/></button>
     </div>
     {p.home&&!p.draft&&!p.attachments.length&&!p.skill&&!menu&&!locked&&
       <div className="wp-starters">{starters.map(s=>

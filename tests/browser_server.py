@@ -2,9 +2,11 @@
 
 import asyncio
 import os
+import tempfile
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.responses import FileResponse
@@ -17,6 +19,7 @@ from packages.adapters.model_config import ModelService, ModelServices, parse_pr
 from packages.adapters.opencode import OpenCodeClient
 from packages.adapters.requirements_activity import notify_progress
 from packages.domain.core import DomainError
+from packages.workpal import configuration
 from tests.software_fixtures import SoftwareFakeClient
 from tests.strategy_document_fixtures import StrategyDocumentFakeClient
 from tests.workspace import sample_turn
@@ -35,6 +38,9 @@ browser_services = tuple(
 )
 settings = replace(settings, model_services=browser_services, default_model_service="local",
                    provider=browser_services[0].connection.provider, model=browser_services[0].connection.model)
+# Exercise the embedded workspace against an isolated, source-only test corpus.
+configuration()["modules"]["lychee"] = True
+configuration()["lychee"] = {"model_service": "local", "embedding_url": ""}
 app = create_app(settings, client_factory=SoftwareFakeClient, source_factory=ExampleObservationSource)
 original_lifespan = app.router.lifespan_context
 
@@ -46,29 +52,87 @@ async def browser_lifespan(application):
             "packages.adapters.model_config.load_model_services",
             return_value=ModelServices("local", browser_services),
         ))
+        corpus = settings.state_dir / "lychee-corpus" / "llm"
+        corpus.mkdir(parents=True, exist_ok=True)
+        if not (corpus.parent / "hi.md").exists():
+            (corpus.parent / "hi.md").write_text("here", encoding="utf-8")
+        if not (corpus / "attention.md").exists():
+            (corpus / "attention.md").write_text("# Attention\nQ K V", encoding="utf-8")
         await stack.enter_async_context(original_lifespan(application))
         if not application.state.platform.initialized():
             application.state.platform.initialize_admin(
                 "browser-admin", "浏览器测试管理员", "browser-test-password"
             )
 
-        async def browser_sample(engine, token, tool, args):
+        async def browser_sample(engine, token, args, step=None):
             from packages.adapters.pipeline_output import ChatStep
 
             eid = engine.scope(token)["execution_id"]
-            step = ChatStep(eid, "text", "assistant", "prompt", on_progress=lambda text: engine.event(eid, text))
-            step.begin_message("answer")
-            part = {"id": "local", "messageID": "answer", "type": "tool", "tool": "workpal_" + tool}
+            if not step:
+                step = ChatStep(eid, "text", "assistant", "prompt", on_progress=lambda text: engine.event(eid, text))
+                step.begin_message("answer")
+            part = {"id": "local", "messageID": "answer", "type": "tool", "tool": "bash"}
             step.part({**part, "state": {"status": "running", "input": args}})
             if "59*83" in args["code"] or "进度测试.xlsx" in args["code"]:
                 await asyncio.sleep(4)
-            result = await sample_turn(engine, token, tool, args)
+            result = await sample_turn(engine, token, "python", args)
             step.part({**part, "state": {"status": "error" if "error" in result else "completed"}})
             return result
 
         async def chat_turn(snapshot, message, files, token, on_session):
             session = snapshot["_native"].get("session_id") or "ses_browser_" + message["execution_id"]
             on_session(session)
+            if (message["content"] == "把刚才的做法形成一个 Skill"
+                    or (message.get("skill") or {}).get("id") == "builtin-skill-skill-creator"):
+                from tests.skill_samples import bundle
+
+                with tempfile.TemporaryDirectory() as temp:
+                    path = Path(temp) / "month-report.skill"
+                    path.write_bytes(bundle())
+                    engine = application.state.chat
+                    await engine.publish(engine.scope(token), [(path, path.name)])
+                return "已整理为月报核对草稿，可继续修改统计口径。"
+            if message["content"] == "验证原生提问":
+                from packages.adapters.chat_questions import QuestionChannel
+                from packages.adapters.pipeline_output import PipelineOutput
+
+                eid = message["execution_id"]
+                chat = application.state.chat
+                result = asyncio.get_running_loop().create_future()
+                output = PipelineOutput()
+
+                async def api(method, path, **kwargs):
+                    if method == "GET" and path == "/question":
+                        return [] if result.done() else [dict(
+                            id="que_browser", sessionID=session, questions=[
+                                dict(header="金额单位", question="报表中的金额采用哪种单位？", options=[
+                                    dict(label="万元", description="适合查看各区域汇总金额"),
+                                    dict(label="元", description="沿用原表中的金额单位"),
+                                ]),
+                                dict(header="统计范围", question="需要统计哪些区域？", multiple=True,
+                                     options=[dict(label="华东"), dict(label="华南")]),
+                            ],
+                        )]
+                    assert method == "POST" and path == "/question/que_browser/reply"
+                    if kwargs["json"]["answers"] == [[], []]:
+                        result.set_result("已跳过本组问题")
+                        return True
+                    result.set_result("已确认 " + "，".join("、".join(a) for a in kwargs["json"]["answers"]))
+                    return True
+
+                chat.questions[eid] = QuestionChannel(
+                    SimpleNamespace(api=api, pipeline_output=output), session, token,
+                    lambda label, **fields: chat.event(eid, label, **fields),
+                )
+                output.accept({"type": "question.asked"})
+                return await asyncio.wait_for(result, 90)
+            if message["content"] == "验证执行中补充":
+                inputs = snapshot["_inputs"]
+                parts = []
+                while len(parts) < 2:
+                    await asyncio.wait_for(inputs.changed.wait(), 45)
+                    parts.extend(item["text"] for item in inputs.take())
+                return "已按要求调整：" + "，".join(parts)
             if skill := message.get("skill"):
                 selected = next(s for s in snapshot["skills"] if s["id"] == skill["id"])
                 if name := selected.get("native"):
@@ -92,15 +156,16 @@ async def browser_lifespan(application):
                 application.state.pipeline_output.steps[session] = step
                 step.message({"role": "assistant", "agent": "assistant", "parentID": "prompt", "id": "answer"})
                 reasoning = {"id": "r", "type": "reasoning", "messageID": "answer"}
-                step.part({**reasoning, "time": {"start": 1}})
+                step.part({**reasoning, "time": {"start": 1}, "text": "核对表达式的两个输入值。"})
                 await asyncio.sleep(3)
                 step.part({**reasoning, "time": {"start": 1, "end": 2}})
                 step.part({"id": "intro", "messageID": "answer", "type": "text",
                            "text": "我先计算表达式，再整理结果。"})
-                await browser_sample(engine, token, "run_python", {"code": "print(59*83)"})
+                await browser_sample(engine, token, {"code": "print(59*83)"}, step)
                 step.message({"role": "assistant", "agent": "assistant", "parentID": "prompt", "id": "next"})
                 second = {"id": "reason", "type": "reasoning", "messageID": "next"}
                 step.part({**second, "time": {"start": 3}})
+                step.append("reason", "检查计算结果。")
                 step.part({"id": "text", "messageID": "next", "type": "text", "text": ""})
                 await asyncio.sleep(3)
                 step.part({**second, "time": {"start": 3, "end": 4}})
@@ -133,7 +198,7 @@ book.save('PDF转换结果.xlsx')
                     "JSONL整理成表格":"import pandas; pandas.read_json(inputs[0],lines=True).to_excel('表格.xlsx')",
                 }
                 if request in scripts:
-                    result = await browser_sample(application.state.chat, token, "run_python",{"code":scripts[request],"file_ids":ids})
+                    result = await browser_sample(application.state.chat, token, {"code":scripts[request],"file_ids":ids})
                     return result.get("stdout") or result.get("error") or "已完成操作。"
                 return "测试通用助手：" + request
 
@@ -141,7 +206,7 @@ book.save('PDF转换结果.xlsx')
                 code = f"from docx import Document; d=Document(); d.add_paragraph({message['content']!r}); d.save('测试结果.docx')"
             else:
                 code = f"open('测试结果.md','w').write({message['content']!r})"
-            await browser_sample(application.state.chat, token, "run_python",{"code":code})
+            await browser_sample(application.state.chat, token, {"code":code})
             return "测试驱动已完成任务。"
 
         application.state.client.chat_turn = chat_turn
@@ -208,7 +273,7 @@ app.router.lifespan_context = browser_lifespan
 
 # Test a staged frontend before replacing the files served by the live gateway.
 if browser_dist := os.environ.get("DEMO_BROWSER_DIST"):
-    dist = Path(browser_dist).resolve(strict=True)
+    dist = app.state.dashboard_dist = Path(browser_dist).resolve(strict=True)
     app.router.routes[:] = [
         route for route in app.router.routes if getattr(route, "path", None) not in {"/", "/assets"}
     ]

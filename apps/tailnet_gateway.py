@@ -102,9 +102,13 @@ def create_app(*, transport=None, dist_dir: Path | None = None):
         )
         # One client per request keeps upstream cookies scoped to their caller.
         backend = httpx.AsyncClient(
-            trust_env=False, timeout=30, transport=transport, follow_redirects=False,
+            trust_env=False, timeout=120 if path.startswith("lychee/") else 30,
+            transport=transport, follow_redirects=False,
         )
-        streamed = request.method == "GET" and path.startswith(("pipeline/", "executions/")) and path.endswith("/output")
+        streamed = request.method == "GET" and (
+            (path.startswith(("pipeline/", "executions/")) and path.endswith("/output"))
+            or (path.startswith("lychee/sessions/") and path.endswith("/events/stream"))
+        )
         try:
             forwarded = backend.build_request(
                 request.method, url, headers=headers, content=bytes(body),
